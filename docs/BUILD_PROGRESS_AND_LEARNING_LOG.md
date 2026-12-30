@@ -1,0 +1,156 @@
+# Build Progress & Learning Log
+
+> **What this document is:** Our technical engineering journal for the DFRobot Maqueen Lite Digital Twin project. It records what we built at each milestone, what automated & live browser tests passed, which bugs surfaced during audits, and the real-world engineering lessons we learned along the way.
+>
+> **Companion docs:**
+> - Plain-English guide for non-technical readers: [ARCHITECTURE_AND_PLAN_GUIDE.md](./ARCHITECTURE_AND_PLAN_GUIDE.md)
+> - Core rules of the road: [DESIGN_PRINCIPLES.md](./DESIGN_PRINCIPLES.md)
+> - Architectural decisions & rationale: [DECISION_LOG.md](./DECISION_LOG.md)
+>
+> **Last updated:** 2026-12-30 (Phase 5 v1.0 Complete & Verified)
+
+---
+
+## Milestone Scorecard
+
+| Phase | Scope | Status | Automated Tests | Live Browser QA |
+|---|---|---|---|---|
+| **Pre-Phase 0** | Architecture review, hardware research (`ROB0148` V4.2 vs V5/Plus), living docs | Complete | — | — |
+| **Phase 0** | MicroPython WASM, Web Worker + SAB, loop interruption & pulse timing spikes | Complete | Verified in Phase 1 suite | Verified (`Worker + SAB`) |
+| **Phase 1** | BBC micro:bit V2 MicroPython Workbench, multi-file editor, V2 SVG & audio | Complete & Audited | `21 / 21` Vitest tests | Passed (0 console errors) |
+| **Phase 2** | Maqueen Lite 4.2 electronics (`0x10`, GPIO, NEC IR, Gravity), `maqueen.py`, Dashboard | Complete & Audited | `32 / 32` Vitest tests | Passed (0 console errors) |
+| **Phase 3** | Differential-drive physics, floor/obstacle sensors & 2D Arena Viewport *(MVP)* | Complete & Audited | `44 / 44` Vitest tests | Passed (0 app errors) |
+| **Phase 4** | Interactive Environment Builder & 6 preset courses | Complete & Audited | `50 / 50` Vitest tests | Passed (0 app errors) |
+| **Phase 5** | Debugging workbench, Single-Step, 17 missions, Compat Matrix & `.hex` export | Complete & Audited | `54 / 54` Vitest tests | Passed (0 console errors) |
+
+---
+
+## Chronological Engineering Log
+
+### 2026-12-28 — Pre-Phase 0: Architecture Review & Scope Refinement (`ADR-001`–`ADR-010`)
+- Independently researched DFRobot Maqueen Lite V4.2 (`ROB0148`), `DFRobot/pxt-maqueen`, `microbit-foundation/micropython-simulator` (legacy V1), and `microbit-foundation/micropython-microbit-v2-simulator` (V2 `iframe`).
+- Confirmed that stock V2 simulator embedding cannot expose external I2C `0x10`, pins `P8`/`P12`–`P16`, NeoPixel buffers, `machine.time_pulse_us`, or a deterministic virtual clock — locking in **upstream MicroPython WASM + Virtual micro:bit V2 HAL inside a Web Worker** (`ADR-002`, `ADR-003`).
+- Confirmed first-class support for raw `microbit`-only programs (without `maqueen.py`) and pulled **Multi-File Student Projects** (custom `.py` library imports) forward into Phase 1 (`ADR-010`).
+
+---
+
+### 2026-12-28 — Phase 0 & Phase 1 Complete: BBC micro:bit V2 MicroPython Workbench (`ADR-011`)
+- **Built:** Vite + React + TypeScript workbench, CodeMirror 6 multi-file Python editor (`main.py` + `+ New Module` + `.py` import/export + IndexedDB Save/Load), `VirtualClock` (`dt = 2 ms`), `MicroPythonRunner` (`@micropython/micropython-webassembly-pyscript` v1.27.0, `194 KB` gzipped WASM), `VirtualGPIOBus`, `VirtualI2CBus`, `MicrobitV2Device`, interactive micro:bit V2 SVG dashboard, Environment Sensor sliders, Console/Pins/I2C/Events drawer, and Web Audio speaker synthesis.
+- **Verification:** `17 / 17` automated Vitest tests passing in ~350 ms + live browser QA at `http://localhost:5173/` (`Worker + SAB` active, 0 console errors).
+- **Technical lessons caught by early probes & tests:**
+  1. **Never throw JS errors across WASM:** Exceptions thrown inside `registerJsModule` callbacks unwind out of WASM instead of becoming catchable Python exceptions. Returning integer status codes (`-19` for `ENODEV`, `1` for stop) and raising authentic `OSError`/`SimStopError` on the Python side ensures `except` and `finally:` blocks always run cleanly.
+  2. **Built-in C modules beat `sys.path`:** MicroPython's built-in C `utime`/`time` returned real wall-clock milliseconds until we explicitly replaced `sys.modules['utime']` and `sys.modules['time']` with our `VirtualClock`-backed module — instantly restoring bit-for-bit determinism.
+  3. **Zero-line-shift loop checkpoints:** Prebuilt MicroPython WASM compiles without `sys.settrace`. Wrapping `while` and `for` headers on the exact same physical line keeps bare `while True: pass` loops stoppable in milliseconds while preserving exact traceback line numbers — with zero custom C compilation.
+  4. **`mp.runPython()` multi-line return value is `null`:** Captured execution outcomes and exact tracebacks cleanly via `io.StringIO()` + `_sim_hal.set_run_outcome(...)`.
+
+---
+
+### 2026-12-29 — Phase 1 Full Core & UI Audit + Remediation (`ADR-014`)
+- Triggered by user testing Example 1 (`Buttons, Display & Speaker`) and asking for a full audit of both `src/sim/` and the React Workbench UI.
+- **Verification:** Expanded to `21 / 21` Vitest tests + live browser QA passing with 0 console errors.
+- **Bugs caught & fixed:**
+  - **Built-in melody crash (`music.DADADADUM`):** Octave-qualified rests like `"r4:2"` raised `ValueError`. Fixed `_parse_notes` to parse `r` / `r<octave>` rests and update the active octave.
+  - **Continuous pitch & playback speed audio sync:** Fixed `music.pitch(freq, -1)` tracking (`activeToneContinuous`) and scaled Web Audio note durations by `SPEED_PERCENT` (`0.25×`–`4×`).
+  - **Scroll timing & `Image` operators:** Removed dead blank initial frame on `display.scroll()`, fixed `"GO!"` getting cut off mid-scroll in Example 1, guarded `display.scroll("")`, and added `Image` `+`, `-`, `*`, and `.crop()`.
+  - **Button & gesture fidelity:** Separated `was_pressed()` and `get_presses()` counters (matching real micro:bit V2 firmware), and held injected transient `shake` gestures for 300 ms so `current_gesture()` / `is_gesture()` work reliably alongside `was_gesture()`.
+  - **Partial stdout flushing:** Switched to `linebuffer: false` with a UTF-8 byte-stream accumulator flushing on `sleep()` and exit so `print(..., end="")` is never lost.
+  - **Worker/UI hardening:** Added monotonic `runId` filtering against stale stopped-run messages, eliminated a duplicate stop-callback race, isolated per-tab CodeMirror `EditorState` so Undo/Redo never bleeds across files, fixed Console flex clipping + auto-scroll past 500 entries + `+N` unread badge + auto-switch on Python errors, and added `onPointerCancel` on SVG buttons.
+
+---
+
+### 2026-12-29 — Phase 2 Complete: Maqueen Lite 4.2 Virtual Electronics & `maqueen.py` (`ADR-012`)
+- **Built:** Versioned `BoardProfile` (`maqueen-lite-v4.2`), virtual I2C `0x10` coprocessor (Left/Right motors `0x00`/`0x02`, contiguous dual-motor writes, Servo `S1`/`S2` `0x14`/`0x15`, firmware version `0x32`/`0x33` `"V4.2"`), direct-GPIO Maqueen peripherals (headlights `P8`/`P12`, 4× WS2812 RGB `P15`, `P0` passive buzzer gated by physical slide switch + V2 dual-audio routing, line sensors `P13`/`P14`, HC-SR04 ultrasonic `P1`/`P2`, authentic 32-bit active-low NEC IR pulse trains on `P16`), Gravity expansion ports (`P0`–`P2`, external I2C `0x48`), strict pin-conflict detection, 100% pure-MicroPython `maqueen.py`, dedicated **Maqueen Lite 4.2 Hardware Dashboard**, **21-Key Virtual NEC IR Remote**, and **Hardware Configurator**.
+- **Verification:** `29 / 29` Vitest tests + live browser QA across Showcase, Raw I2C Motors, live NEC IR decoding, and Pin `P0` conflict detection.
+- **Technical lesson caught by live browser QA (`ADR-012`):**
+  - `VirtualGPIOBus.measurePulseUs()` originally slept in a single 100 ms block when no pulse was queued yet, causing live NEC IR remote clicks arriving mid-wait to expire unseen before the next poll. Changing `measurePulseUs()` to poll tick-by-tick (`dt = 2 ms`) made live IR remote decoding immediate and 100% reliable.
+
+---
+
+### 2026-12-29 — Phase 2 Bug Review & Hardening (`ADR-013`)
+- Completed a thorough line-by-line review of all Phase 2 HAL, SAB, Store, and UI modules.
+- **Verification:** Expanded to `32 / 32` Vitest tests + live browser QA passing with 0 console errors.
+- **Bugs caught & fixed:**
+  - **Mid-run hardware config toggles (`ADR-013`):** Packed `HardwareConfig` into `SAB_SLOTS.MAQUEEN_HW_FLAGS` so toggling the `P0` Buzzer slide switch, plugging/unplugging HC-SR04, or enabling external I2C `0x48` takes effect **within 2 ms while Python is running** (previously queued behind synchronous execution).
+  - **Live PWM pitch sweeps on `P0`:** `VirtualGPIOBus.setAnalogPeriodUs()` now notifies listeners when PWM is active so `pin0.set_analog_period_microseconds(...)` sweeps update buzzer frequency immediately.
+  - **Pin idle & read-back accuracy:** Fixed `VirtualGPIOBus.readDigital()` / `measurePulseUs()` so `P16` accurately reports idle HIGH (`1`) before and after NEC IR frames, and `P0`/`P1`/`P2` preserve normal digital read-back when no Gravity input is attached.
+  - **Persistence & UI polish:** Persisted `hardwareConfig` in IndexedDB (surviving reloads and simulation resets), added inline pin-conflict banners inside `IR & Config`, bound Maqueen Dashboard SVG indicators to live simulation snapshots (future-proofing Phase 3), and added the amber `custom` badge on student-created `maqueen.py` override tabs.
+
+---
+
+### 2026-12-29 — Phase 3 Complete: Deterministic 2D Physics, Live Environment Sensors & 3-Pane Arena MVP (`ADR-015`)
+- **Built:**
+  - **Headless Physics & World Core (`src/sim/physics/`, `src/sim/world/` — 100% DOM-free):**
+    - `CalibrationProfiles.ts`: Typed `RobotGeometry` (`43 mm` wheels, `74 mm` track width, `85×85 mm` shell, line sensors `+30 mm` fwd / `±8 mm` lateral, ultrasonic `+42 mm` fwd / `±15°` / 9 rays) plus `Ideal` and `Realistic Maqueen` (`deadzonePwm = 32`, `65 ms` inertia lag, `4.2 V`, `L=1.0 / R=0.965` gain, `±0.3 cm` deterministic noise) presets.
+    - `DifferentialDrive.ts`: Fixed-timestep (`dt = 2 ms`) RK2 midpoint kinematics (`omega = (vL - vR) / trackWidthMm`), wheel rotation angle tracking, odometer, path trail recording, and body-frame acceleration + bumper collision shock calculation.
+    - `CollisionSolver.ts`: Iterative MTV circle-vs-wall, circle-vs-AABB, and circle-vs-circle solver with smooth wall sliding and impact speed computation.
+    - `WorldScene.ts` & `presets.ts`: `2 mm/px` `Uint8Array` grayscale reflectance raster + capsule stroke rasterizer and 3 starter courses (`open-practice`, `curved-line-track`, `obstacle-course`).
+    - `SensorSamplers.ts`: 5-point spot reflectance sampler for `P13`/`P14` (`< 128` → `0` black, `≥ 128` → `1` white) and 9-ray `±15°` ultrasonic raycaster with deterministic hashed noise.
+  - **Engine, IMU & Live SAB Coupling:** Wired physics stepping into every `2 ms` `VirtualClock` tick; added `SAB_SLOTS.PHYSICS_MODE` and `SAB_SLOTS.SENSOR_SOURCE_MODE` so `Ideal ↔ Realistic` and `Live Arena ↔ Manual Bench` toggle live mid-run (<2 ms); coupled robot heading into `compass.heading()` (default `-1` Auto mode) and wall impacts into micro:bit V2 `accelerometer` + `'shake'` gesture.
+  - **3-Pane Workbench & 2D Arena Viewport (`ArenaViewport.tsx`, `App.tsx`):** Upgraded to Left (Code + Drawer) / Center (DPR-scaled HTML5 Canvas 2D Arena with offscreen WYSIWYG floor cache, live wheel treads, headlights, 4× RGB halos, Servo S1 arm, `P13`/`P14` spots, translucent ultrasonic cone & telemetry strip) / Right (Hardware Dashboard), plus 3 new driving starter missions (11 total examples).
+- **Verification:** `43 / 43` automated Vitest tests passing in ~760 ms (adding `5` unit tests in `physicsAndSensors.test.ts` and `6` end-to-end MicroPython WASM driving mission tests in `drivingMissions.test.ts`: deterministic Square Drive, raw I2C `Left=50/Right=20` Ideal vs Realistic deadzone behavior, autonomous Black Line Follower, autonomous Obstacle Avoidance with 0 collisions, collision IMU coupling, and live SAB physics toggle).
+- **Live Browser QA & Polish:** Verified all 3 driving missions + live `Realistic` toggle at `1440×900` (`Worker + SAB`, 0 console/runtime errors). Fixed 4 minor visual items spotted in QA screenshots: motor label spacing in the `360px` right pane, `4× RGB Underglow` SVG caption clearance below the chassis rim, single-line non-wrapping Drawer tab bar in the `480px` left pane, and `requestAnimationFrame`-throttled `ResizeObserver` redraws.
+
+---
+
+### 2026-12-29 — Phase 3 Comprehensive Bug Review & Remediation
+- Completed a full line-by-line review of all Phase 3 physics, sensor, worker, store, and UI interactions (`44 / 44` Vitest tests passing).
+- **Bugs caught & fixed:**
+  1. **Mid-run & paused `Start Pose` / mode toggles:** Added `SAB_SLOTS.RESET_POSE_SEQ` and `VirtualClock.onPausedPoll` so clicking **`Start Pose`**, toggling **`Ideal ↔ Realistic`**, **`Live Arena ↔ Manual Bench`**, or **`Buzzer P0`** applies immediately whether Running, Paused, or Idle.
+  2. **Switching Arena while Running:** `WorkerController.setArenaScene()` now stops an active run cleanly before switching courses so the new Arena renders immediately.
+  3. **`Reset` button while Running/Paused wiping Speed/Config/Physics:** Updated `WorkerController.reset(preserve)` to re-apply preserved `speedPercent`, `hardwareConfig`, `physicsMode`, and `sensorSourceMode` *inside* the post-stop callback right after `initDefaultControlState()`.
+  4. **Starter mission stuck in `Manual Bench`:** `loadStarterProject()` now automatically restores `sensorSourceMode = 'live_arena'` whenever an arena-paired driving example is loaded.
+  5. **Phantom speed while blocked against walls:** `DifferentialDrive.commitStep()` now reports true post-collision ground speed (`0.0 cm/s` when blocked nose-first) while motor gauges accurately continue showing commanded PWM.
+  6. **HC-SR04 pillar surface contact raycast:** Fixed `intersectRayCircle()` when the transducer touches/slightly overlaps a circular pillar (`c <= 0`) to return `0` (`2.0 cm`) instead of the far exit intersection (~`11.6 cm`).
+  7. **Manual Bench controls while Idle & live-state toggle:** Triggered `publish_snapshot` on `setSensor()` when idle/paused so Manual Bench sliders & P13/P14 buttons update the Maqueen SVG immediately even when stopped, and flipped `!liveVal` (syncing the opposite sensor) on click.
+  8. **Floor cache & header polish:** Added monotonic `WorldScene.floorRevision` to `ArenaSnapshot` for guaranteed WYSIWYG cache invalidation on stroke edits, and widened the header project title input (`w-52 xl:w-64` + tooltip).
+
+---
+
+### 2026-12-29 — Phase 4 Complete: Interactive Environment Builder, Live `WorldMutationBus` & 6 Courses (`ADR-016`)
+- **Built:**
+  - **6 Built-In Courses (`src/sim/world/presets.ts`):** Expanded from 3 to all 6 courses (`open-practice`, `straight-line-track`, `curved-line-track`, `obstacle-course`, `maze` with matte-black goal ring, `multi-object-nav`), plus `4. Corridor Maze Navigator` starter (`12` total examples).
+  - **Lock-Free Live `WorldMutationBus` (`src/sim/world/WorldMutationBus.ts`):** 4 KB SPSC `SharedArrayBuffer` ring buffer (`128` slots × `8` floats) enabling mid-run `DRAW_CAPSULE`, `UPDATE_OBSTACLE`, `ADD_OBSTACLE`, `DELETE_OBSTACLE`, `SET_START_POSE`, and `CLEAR_FLOOR` edits to apply inside `SimulationEngine` within `≤ 2 ms` — without stopping running MicroPython loops!
+  - **Interactive 2D Arena Builder (`ArenaViewport.tsx` & `useSimulatorStore.ts`):** Tool strip (`Move`, `Tape` with `16/22/34/48 mm` widths, `Erase`, `+ Block`, `+ Pillar`, `Start`), live canvas brush/placement previews, drag-to-move & corner/edge resize handles, `Delete`/Backspace obstacle removal, 30-step Undo stack, Clear Tape, Reset Course, IndexedDB `Saved Custom Courses`, and `.arena.json` Export/Import.
+- **Verification:** `49 / 49` Vitest tests passing in ~580 ms (new `tests/integration/environmentBuilder.test.ts` validating all 6 courses, ring buffer wrap-around, live mid-run obstacle add/drag/delete HC-SR04 sensing, live mid-run floor tape paint/clear `P13`/`P14` sensing, and full autonomous Corridor Maze completion with `0` hits).
+- **Live Browser QA (`http://localhost:5173/` at `1440×900`):** Verified zero console errors, `Worker + SAB`, all 6 courses, autonomous `Corridor Maze Navigator` hitting the goal ring in `18.021s` (`Dist: 322.8 cm`, `Hits: 0`), live tape painting (`Line: L=0 R=0`), `+ Block`/`+ Pillar` placement & drag updating ultrasonic readings live, and saving `★ QA Custom Track` to IndexedDB. Applied final polish for narrow obstacle text fitting (`maxWidth`), ultrasonic label vertical clearance, inline save input width, and single-row desktop header width.
+
+---
+
+### 2026-12-30 — Phase 4 Comprehensive Bug Review & Remediation
+- Completed a full line-by-line review of Phase 4 `WorldScene`, `WorldMutationBus`, `presets`, `SimulationEngine`, `useSimulatorStore`, and `ArenaViewport` (`50 / 50` Vitest tests passing).
+- **Bugs caught & fixed:**
+  1. **Stale floor canvas after consecutive `Undo` clicks (`floorRevision` collision):** `WorldScene.floorRevision` previously started at `0` on each `new WorldScene()`, so clicking `Undo` twice in a row produced `floorRevision = 1` twice for the same `sceneId`, causing `ArenaViewport`'s offscreen floor cache to skip redrawing! Changed `floorRevision` to a globally monotonic sequence (`globalFloorRevisionSeq`) so no two floor states can ever collide.
+  2. **Duplicate custom obstacle IDs after page reload/save:** Replaced ephemeral `customObstacleSeq = 1` with `nextCustomObstacleNum(obstacles)` scanning existing `obs-custom-*` IDs, preventing duplicate IDs and false collision highlights after reloads or course imports.
+  3. **Phantom Undo entries on click-to-select:** Deferred `pushArenaUndoSnapshot()` in `ArenaViewport.tsx` until actual drag/resize movement (`undoPushed` flag on `DragSession`) so selecting an obstacle without moving it never pollutes the Undo stack.
+  4. **`Start Pose` visual freeze after a Python `error`:** Updated `SimulationEngine.applyWorldMutationInternal(SET_START_POSE)` to sync robot pose whenever `status !== 'running' && status !== 'paused'` (covering `error` as well as `idle`/`stopped`).
+  5. **Edge-clamped `Start` tool aiming offset:** Clamped `anchorX`/`anchorY` to `[45, widthMm - 45]` / `[45, heightMm - 45]` on `pointerDown` so heading aiming rotates cleanly around the true clamped robot center.
+  6. **Malformed `.arena.json` import / IndexedDB crash guard:** Added strict `sanitizeSceneDefinition()` in `presets.ts` validating dimensions, finite `startPose`, obstacles, and strokes across imports and IndexedDB hydration.
+  7. **Freehand painting density & Builder button clarity:** Tuned freehand tape sample interval (`4 mm → 7 mm`) for lighter strokes and renamed Builder's `Reset` button to **`Reset Course`** so it is clearly distinct from top-bar `Reset`.
+
+---
+
+### 2026-12-30 — Phase 5 Complete (v1.0 Release): Debugging Lab, Single-Step, Telemetry Charts, 17 Guided Missions, Compat Matrix & `.hex` Export (`ADR-017`)
+- **Built:**
+  - **Single-Step Debugger & Source-Line Attribution (`instrumentPython.ts`, `VirtualClock.ts`, `MicroPythonRunner.ts`, `PythonEditor.tsx`):** Upgraded to 3-tier compile-safe same-line statement/branch hooks (`__sim_line`), `STEP_ONCE` + `pauseOnNextLine` stepping, CodeMirror active/paused/jump line decorations, and clickable `file:line` jump buttons on every **I2C** and **Events** row.
+  - **Real-Time Telemetry Charts (`TelemetryPanel.tsx`, `SimulationEngine.ts`):** 50 ms ring buffer (160 samples = 8 s window) plotted as lightweight SVG strip charts comparing Left/Right Motor Commanded PWM vs. Actual Wheel Speed plus HC-SR04 Ultrasonic & `P13`/`P14` Line triggers.
+  - **17 Guided Missions (`starterProjects.ts`, `MissionsModal.tsx`):** Complete curriculum covering all 14 brief missions + Multi-File Custom Library, Full Hardware Showcase, and Infinite Loop Safety — each with Goal, Hardware Used, Expected Behavior, What to Observe, category filters, and 1-click Load / Load & Run.
+  - **In-App Compatibility Matrix (`compatibilityMatrix.ts`, `CompatibilityModal.tsx`):** 23-row filterable table (`Full`, `Approximation`, `Not Yet`) plus transparent Documented Simulation Limits.
+  - **Offline Client-Side BBC micro:bit V2 `.hex` Export (`microbitHexExport.ts`, `@microbit/microbit-fs`, `public/firmware/micropython-microbit-v2.hex` v2.1.2 MIT):** Auto-bundles `main.py`, custom student `.py` modules, and built-in `maqueen.py` (when imported and not overridden) into a real flashable micro:bit V2 `.hex` completely offline in the browser.
+- **Bugs Caught During Phase 5 Testing:**
+  1. **`finally:` interrupted by `__sim_line()` after `SimStopError`:** Fixed in `VirtualClock.ts` via `stopUnwinding` + 500-statement cleanup budget so `finally:` motor-stop and logging blocks always run cleanly on Stop.
+  2. **Missing `Image.MUSIC_QUAVER` / `Image.MUSIC_QUAVERS`:** Added official MIT BBC micro:bit V2 bitmaps to `pyModules.ts`.
+  3. **Header row wrapping at `1440px`:** Compacted header subtitle, project input width, and `Worker + SAB` badge (`whitespace-nowrap`) for a clean single-row desktop header.
+- **Verification:** `53 / 53` automated Vitest tests passing in `1.53 s` across 8 test suites (including executing all 17 Guided Missions in real MicroPython WASM, exact I2C source-line attribution, telemetry recording, and `.hex` binary round-trip filesystem extraction) + live browser QA at `1440×900` verifying Single-Step, clickable I2C source jump, live SVG telemetry charts, Missions & Compatibility modals, and `.hex` download (`1.3 MB`) with **0 console errors**.
+
+---
+
+### 2026-12-30 — Phase 5 Comprehensive Bug Review & v1.0 Hardening
+- Completed a full line-by-line review of all Phase 5 debugger, telemetry, modal, `.hex` export, and physical `maqueen.py` portability paths (`54 / 54` Vitest tests passing).
+- **Bugs caught & fixed:**
+  1. **20 Hz snapshot & CPU churn while Paused (`VirtualClock.ts`):** Previously published a full snapshot on every 50 ms `Atomics.wait` timeout while paused. Now publishes once on pause entry and only on `WAKE_SIGNAL` changes (`waitRes !== 'timed-out'`), dropping paused idle CPU to 0% while keeping paused live edits instant.
+  2. **Multi-file Single-Step tab following (`PythonEditor.tsx`):** Automatically switches the open editor tab when Single-Stepping enters an imported student `.py` module (e.g., `my_effects.py`) so the amber active-line highlight stays visible.
+  3. **Stale green source-jump highlight (`useSimulatorStore.ts`, `PythonEditor.tsx`):** Clears `highlightedSource` on `run`/`reset`/project load and auto-clears the green jump highlight after 2.5 seconds.
+  4. **Telemetry `No Echo` gap bridging, equal-speed overlap & short-run charts (`TelemetryPanel.tsx`, `SimulationEngine.ts`):** Replaced `<polyline>` with `<path>` break-on-`null` subpaths (showing real `No Echo` gaps instead of fake bridges), added `±0.8 px` visual offset so equal L/R PWM traces both stay visible, and recorded initial `t=0` + final telemetry samples for short runs.
+  5. **`Load & Run Mission` race condition & modal `Escape` key (`MissionsModal.tsx`, `CompatibilityModal.tsx`, `useSimulatorStore.ts`):** Replaced `setTimeout(() => run(), 80)` with an atomic `loadStarterProject(id, autoRun)` flow, pre-selected the active mission on modal open, and added `Escape`-to-close keyboard support to both modals.
+  6. **Subpath-safe `.hex` firmware URL, friendly overflow errors & toast timer overlap (`microbitHexExport.ts`, `App.tsx`):** Used `import.meta.env.BASE_URL` for firmware loading, added student-friendly filesystem-limit error formatting, and cleared prior toast timers via `toastTimerRef`.
+  7. **Physical BBC micro:bit V2 `maqueen.py` hardening (`pyModules.ts`):** Initialized `pin0.write_analog(512)` before `pin0.set_analog_period_microseconds(period_us)` (matching real V2 CODAL PWM requirements), replaced `_rgb.fill(color)` with a universally compatible loop, and ensured `pin16` input init before `time_pulse_us`.

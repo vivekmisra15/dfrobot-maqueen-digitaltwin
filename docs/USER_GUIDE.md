@@ -1,0 +1,218 @@
+# User Guide — DFRobot Maqueen Lite Digital Twin *(v1.0)*
+
+> **Status:** Complete **v1.0 Release** (Covers **Phases 1–5**: BBC micro:bit V2, Maqueen Lite 4.2 Virtual Electronics, 2D Physics Arena, Interactive Environment Builder, Single-Step Debugger, Telemetry Charts, 17 Guided Missions, Compatibility Matrix & `.hex` Hardware Export).  
+> **Audience:** Students, parents, and educators using the simulator for hands-on MicroPython robotics experiments.  
+> **Last updated:** 2026-12-30
+
+---
+
+## 1. Getting Started (Running Locally)
+
+1. Start the local workbench from the project folder:
+   ```bash
+   npm run dev
+   ```
+2. Open **http://localhost:5173/** in a modern browser (Chrome, Edge, Safari, or Firefox).
+3. Everything runs **100% locally in your browser** — no login, no internet server, and your projects save automatically in your browser's local storage.
+
+---
+
+## 2. Guided Screen Tour
+
+The workbench is organized into a **3-pane desktop layout** underneath a single top control bar:
+
+### A. Top Control Bar
+- **Project Name:** Click to rename your current project before saving or exporting.
+- **Playback & Debugger Controls:**
+  - **`Run` / `Pause` / `Resume`:** Runs `main.py` inside real MicroPython. Pause freezes time cleanly so you can inspect pins, lights, robot position, and sensor values.
+  - **`Step` (Single-Step Debugger):** Starts paused on the first executable line when Idle, or advances **one Python statement/branch at a time** when Paused — highlighting the exact active line in amber in the editor while every motor, LED, and sensor updates step-by-step!
+  - **`Stop`:** Stops execution immediately — even if your code has an infinite `while True:` loop — while still running `finally:` safety cleanup blocks.
+  - **`Reset`:** Resets virtual time, robot pose, LEDs, motors, and sensor test values to defaults without erasing your code or hardware configuration.
+- **Speed Selector (`0.25×`, `0.5×`, `1×`, `2×`, `4×`):** Slow down fast maneuvers to study sensor decisions, or fast-forward long tracks.
+- **Virtual Clock (`00:00.000`) & Status Pill (`Ready` / `Running` / `Paused` / `Stopped` / `Error`):** Shows exact simulated time synchronized with `sleep()` and `running_time()`.
+- **`Missions`:** Opens the **Guided MicroPython Missions** catalog (`17` runnable missions organized by category) with each mission's Goal, Hardware Used, Expected Behavior, and What to Observe, plus 1-click **Load Code** or **Load & Run**.
+- **`Save` & `Saved (N)`:** Save your current multi-file project locally in the browser and reopen it anytime.
+- **`.hex` Export (BBC micro:bit V2):** Generates a real, ready-to-flash BBC micro:bit V2 MicroPython `.hex` file right in your browser, automatically bundling `main.py`, all custom student `.py` modules, and built-in `maqueen.py` (when imported) — drag & drop straight onto your physical `MICROBIT` USB drive!
+- **Shield Icon (`Compat`):** Opens the in-app **Hardware & MicroPython API Compatibility Matrix** plus documented simulation limits.
+- **Speaker Mute Toggle (far right):** Mutes or unmutes synthesized sound from both the micro:bit V2 speaker and Maqueen `P0` buzzer.
+
+### B. Left Pane — Multi-File Python Editor & Live Inspector Drawer
+- **Code Editor (Top):**
+  - **File Tabs (`main.py` + `+ New Module`):** `main.py` is the entry file. Click **`+ New Module`** to create your own reusable Python libraries (e.g., `my_drive.py`) and use standard `import my_drive`. Creating `maqueen.py` cleanly overrides the built-in library with an amber **`custom`** badge.
+  - **Live Line Highlighting:** Highlights the executing line in blue, the paused/single-step line in amber, and flashes green when you jump from a hardware log!
+  - **`Import` / `Export .py`:** Load `.py` files from your computer or download the currently open file.
+  - Syntax highlighting, line numbers, independent Undo/Redo history per file tab, and autocomplete for `microbit` and `maqueen` functions.
+- **Live Inspector Drawer (Bottom):**
+  - **`Console`:** Displays all `print(...)` output with timestamps (`[0.000s]`) plus full Python error tracebacks. Unread output shows a blue **`+N`** badge, and errors auto-focus `Console`.
+  - **`Charts` (Live Telemetry):** Real-time strip charts plotting **Left/Right Motor Commanded PWM vs. Actual Wheel Speed** (great for visualizing Realistic Mode's `65 ms` inertia lag and deadzone!) and **HC-SR04 Ultrasonic Distance + `P13`/`P14` Line Triggers**.
+  - **`Pins` (`P0–P20`):** Live electrical state of all 21 micro:bit V2 edge pins (mode, digital `0`/`1`, analog/PWM `0–1023`).
+  - **`I2C`:** Live log of every `i2c.init()`, `i2c.scan()`, `i2c.write()`, and `i2c.read()` call with raw hex bytes, plain-English Maqueen decoding, and **clickable `file:line` badges** that jump straight to the exact Python line!
+  - **`Events`:** System lifecycle messages, collisions, IR remote commands, radio messages, physics mode switches, and pin-conflict warnings — each with clickable `file:line` jump links.
+
+### C. Center Pane — Live 2D Robot Driving Arena & Environment Builder *(Phases 3 & 4)*
+Watch your Maqueen Lite drive on a true-scale **120 cm × 80 cm** tabletop arena (`1 grid = 10 cm`), powered strictly by your motor commands — and edit tracks or drag obstacles even **while your code is running**!
+- **Row 1 — Course, Physics & Sensor Controls:**
+  - **Course Selector (6 Built-in Courses + Your Saved Custom Courses):**
+    1. `Open Practice Area`
+    2. `Straight Line-Following Track`
+    3. `Curved Line-Following Track`
+    4. `Obstacle Avoidance Course`
+    5. `Corridor Maze` (with bottom-right matte-black goal ring!)
+    6. `Multi-Object Navigation Course`
+  - **`Ideal` ↔ `Realistic` Physics Toggle (Works Live Mid-Run!):** Switch anytime between crisp Ideal physics and Realistic Maqueen physics (`PWM < 32` deadzone, `65 ms` lag, `4.2 V`, slight L/R drift, deterministic ultrasonic noise).
+  - **`Live Arena` ↔ `Manual Bench` Sensor Toggle:** Defaults to **`Live Arena`** (real 2D floor & obstacles); switch to **`Manual Bench`** anytime to test with right-panel manual sliders/toggles.
+  - **`Trail`** & **`Start Pose`**: Toggle the blue trajectory path, or snap the robot back to its starting marker (works live mid-run!).
+- **Row 2 — Interactive Environment Builder Strip *(Phase 4)*:**
+  - **`Move`:** Click any obstacle to select it (sky-blue highlight + resize handle), drag to move it **even while the robot is driving**, drag the corner/edge handle to resize it, or press `Delete`/`Backspace` (or click **`Delete`**) to remove it.
+  - **`Tape` & `Erase`:** Paint matte-black line-following tape (`16 / 22 / 34 / 48 mm` widths) or erase back to white directly on the floor — `P13`/`P14` sensors detect new tape within 2 ms!
+  - **`+ Block` & `+ Pillar`:** Click anywhere on the arena to drop rectangular walls/blocks or circular pillars (even live mid-run!).
+  - **`Start`:** Click and drag on the arena to place the green starting circle and aim the robot's initial heading arrow.
+  - **`Undo`**, **`Clear Tape`**, **`Reset Course`**, **`Save`**, and **JSON Import/Export** buttons: Save your custom tracks locally in the browser (they appear under `Saved Custom Courses` with a `★`) or export/import `.arena.json` files!
+- **2D Arena Canvas:**
+  - **Top-Down Maqueen Lite 4.2 Robot:** Shows animated wheel treads driven by real wheel rotation, glowing red front headlight beams (`P8`/`P12`), 4 glowing RGB underglow halos (`P15`), Servo `S1` arm, collision flash halo, and live **`P13`/`P14` IR sensor spots** (amber ring on black tape `0`, sky-blue ring on white floor `1`).
+  - **Translucent `±15°` Ultrasonic Cone:** Displays the live 9-ray HC-SR04 sound beam bouncing off obstacles and walls with a floating distance pill (`cm`).
+- **Live Telemetry Strip (Bottom):** Real-time `(X, Y)` position in cm, compass heading (`0°–359°`, coupled live to `compass.heading()`), speed (`cm/s`), total distance driven (`Dist`), live `L`/`R` line sensor bits, ultrasonic distance, and collision counter (`Hits`).
+
+### D. Right Pane — Live Hardware Dashboard
+Use the 3 top switcher tabs (`Hardware`, `IR & Config`, `V2 Sensors`) to inspect and interact with every component independently of the 2D Arena. The green **`Worker + SAB`** pill confirms background execution and instant real-time controls are active.
+
+#### 1. `Hardware` Tab — Maqueen Lite 4.2 (`ROB0148`) + BBC micro:bit V2
+- **Maqueen Lite 4.2 Card:**
+  - **`Buzzer P0: ON/OFF` Switch (top-right):** Models the real physical PCB slide switch connecting/disconnecting the onboard passive buzzer from pin `P0`.
+  - **Top-Down Electronics Diagram:** Shows `SR04` ultrasonic, `P8`/`P12` red headlights, `P13`/`P14` line sensors, `L`/`R` motor direction outlines, `I2C 0x10 Core V4.2` / `P0` buzzer frequency, and the 4 `P15` RGB LEDs (`0–3`).
+  - **Left (`0x00`) & Right (`0x02`) Motor Gauges:** Independent direction (`FWD`/`REV`/`STOP`), PWM bar (`0–255`), and percentage.
+  - **Servo `S1` (`0x14`) & `S2` (`0x15`) Dials:** Animated angle indicators (`0°–180°`).
+  - **Sensor Readouts / Manual Bench Controls:** Shows a green **`Live Arena`** badge when driven by the 2D Arena; click the badge (or any sensor button) to switch to **`Manual Bench`** overrides for quick bench testing.
+- **BBC micro:bit V2 Card:**
+  - Clickable **Gold Touch Logo (`pin_logo`)**, **5×5 Red LED Matrix**, **Buttons `A` & `B`**, clickable edge pads (`0`, `1`, `2`), and live **V2 Speaker** frequency bar.
+
+#### 2. `IR & Config` Tab
+- **Virtual 21-Key DFRobot NEC IR Remote:** Click any key (`▲`, `▼`, `|<`, `>||`, `>|`, `0–9`, etc.) to transmit a genuine 32-bit NEC pulse train onto pin `P16` — you can even drive your robot live around the 2D Arena with the remote!
+- **Maqueen 4.2 Hardware & Expansion Config:** Toggle optional HC-SR04, `P0` Buzzer Switch, Servo `S1`, Servo `S2`, External I2C sensor (`0x48`), and Gravity expansion modules (`P0`–`P2`) live mid-run with instant amber pin-conflict warnings.
+
+#### 3. `V2 Sensors` Tab
+- Interactive sliders & presets for micro:bit V2 **Accelerometer** (+ **Shake** button; bumper crashes in the Arena also trigger real accelerometer spikes & `'shake'`!), **Compass** (shows green **`Arena`** badge tracking physical robot heading automatically, or drag to override and click **`Auto`** to restore), **Temperature**, **Ambient Light**, **Microphone Sound Level**, and **Virtual Radio**.
+
+---
+
+## 3. Hands-On Quick-Start Trials
+
+Make sure the **`Console`** tab is selected in the bottom-left pane before starting!
+
+### Phase 5 Debugging Lab, Missions & `.hex` Export Trials (~6 Minutes)
+
+#### Trial D1 — Single-Step Debugging & Source-Line Jump (~2 min)
+1. Click **`Missions`** in the top bar, pick **`6. Independent Motors via Raw I2C (No maqueen.py)`**, and click **`Load Code`**.
+2. Click **`Step`** (instead of `Run`) — status switches to **`Paused`** and the first executable line highlights in **amber**.
+3. Click **`Step`** repeatedly to walk line-by-line through `i2c.init()`, `i2c.write(0x10, bytearray([0, 0, 50]))`, and `i2c.write(0x10, bytearray([2, 0, 20]))` — watch the Left & Right Motor gauges activate on the exact lines that send the I2C bytes! Click **`Resume`** to finish.
+4. Open the **`I2C`** tab and click any **`main.py:<line>`** badge — the editor scrolls straight to that Python line and flashes it green!
+
+#### Trial D2 — Live Motor Inertia & Sensor Telemetry Charts (~2 min)
+1. Open **`Missions`** and click **`Load & Run Mission`** on **`7. Square Drive Pattern (Ideal vs Realistic)`**.
+2. Switch the bottom-left drawer to **`Charts`** — watch the solid PWM command lines and dashed actual wheel-speed lines trace the 4 straight segments and 4 right turns.
+3. Flip **`Realistic`** in the Arena toolbar and click **`Run`** again — look closely at the **`Charts`** tab to see the dashed wheel-speed curve lagging behind the solid PWM step (`65 ms` motor inertia)!
+
+#### Trial D3 — Compatibility Matrix & Physical micro:bit V2 `.hex` Export (~2 min)
+1. Click the green **Shield (`Compat`)** icon in the top bar to browse full vs. approximated APIs and documented physical limits.
+2. Click **`.hex`** in the top bar — a real `~1.3 MB` BBC micro:bit V2 MicroPython `.hex` file downloads locally, with a confirmation toast listing every bundled file (`maqueen.py (built-in), main.py`, plus any custom `.py` modules). Drag that `.hex` straight onto a plugged-in physical `MICROBIT` USB drive to run on real hardware!
+
+---
+
+### Phase 4 Interactive Builder & Maze Trials (~6 Minutes)
+
+#### Trial M1 — Autonomous Corridor Maze Navigator (~2 min)
+1. Select **`4. Corridor Maze Navigator (Arena)`** from **`Examples…`** (Arena loads **`5. Corridor Maze`**) and verify **`Ideal`** mode is selected.
+2. Set speed to **`2×`** or **`4×`** and click **`Run`** — watch the robot navigate all 4 corridor corners using HC-SR04 wall sensing (`Hits: 0`) and stop with green RGB LEDs and a victory melody when `P13`/`P14` detect the matte-black goal ring!
+
+#### Trial M2 — Live Mid-Run Obstacle Dropping & Dragging (~2 min)
+1. Select **`3. Ultrasonic Obstacle Avoidance (Arena)`** and click **`Run`**.
+2. **While the robot is actively driving**, click **`+ Block`** or **`+ Pillar`** and drop an obstacle right in front of its translucent blue ultrasonic cone — watch the cone immediately shorten and the robot reverse & steer around your new obstacle live!
+3. Click **`Move`**, drag any obstacle out of (or into) the robot's path, or drag its sky-blue corner handle to resize it live! Click **`Stop`**.
+
+#### Trial M3 — Paint Your Own Custom Line Track & Save It (~2 min)
+1. Switch the Arena dropdown to **`1. Open Practice Area`** and click **`Tape`** (`22 mm`).
+2. Paint a big smooth black loop starting right under the robot's nose (at the green circle), click **`Save`** in the Arena Builder bar to save your track as `"My Custom Loop"`, then load **`2. Black Line Follower (Arena)`**, re-select **`★ My Custom Loop`** from the Arena dropdown, and click **`Run`** to watch the robot follow your hand-painted track!
+
+---
+
+### Phase 3 Arena Trials (~8 Minutes)
+
+#### Trial A — Square Drive Pattern & Ideal vs. Realistic Physics (~2 min)
+1. Select **`1. Square Drive Pattern (Arena)`** from **`Examples…`** (Arena loads **`Open Practice Area`**) and make sure **`Ideal`** physics is active.
+2. Click **`Run`** — watch the robot draw a crisp 4-sided square returning almost exactly to its green starting circle (`Final heading = 90 deg`, `Dist ≈ 97.7 cm`, `Hits: 0`).
+3. Now click **`Realistic`** in the Arena toolbar and click **`Run`** again — notice how motor inertia lag (`65 ms`), lower battery speed (`4.2 V`), and slight L/R motor mismatch make the square curve and drift just like a physical robot!
+
+#### Trial B — Autonomous Black Line Follower (~2 min)
+1. Select **`2. Black Line Follower (Arena)`** — the Arena automatically switches to **`Curved Line-Following Track`** with a 22 mm matte-black oval tape loop.
+2. Click **`Run`** (try **`2×`** speed too!) and watch the two sensor spots (`P13`/`P14`) on the robot's nose sample the real black pixels below them, automatically steering left/right around every curve with `Hits: 0`.
+
+#### Trial C — Ultrasonic Obstacle Avoidance & Live Mode Toggle (~2 min)
+1. Select **`3. Ultrasonic Obstacle Avoidance (Arena)`** — the Arena switches to **`Obstacle Avoidance Course`** showing `Block A`, `Pillar 1`, `Pillar 2`, and `Wall B` with a live translucent `±15°` sound cone.
+2. Click **`Run`** — watch the robot detect `Block A` at `< 24 cm`, beep its buzzer, flash red RGB LEDs, reverse, and steer cleanly around obstacles with `Hits: 0`.
+3. While it is still driving, click **`Realistic`** ↔ **`Ideal`** — the amber badge and physics profile switch live mid-run! Click **`Stop`**.
+
+#### Trial D — Raw I2C Script (`Left=50, Right=20`) in Ideal vs. Realistic (~2 min)
+1. Select **`5. Raw I2C Motors (No maqueen.py)`** and click **`Run`** in **`Ideal`** mode — both motors spin (`50` & `20`), driving a gentle right-hand curve.
+2. Switch to **`Realistic`** mode and click **`Run`** again — because `PWM 20` is below the real N20 breakaway threshold (`32`), the right wheel stalls while the left wheel turns, pivoting tightly around the right tire!
+
+---
+
+### Phase 2 Bench Electronics Trials (~8 Minutes)
+
+*(Note: For manual bench sensor trials like Trial 1 below, click **`Manual Bench`** in the Arena toolbar or right panel to use the manual line toggles and ultrasonic slider.)*
+
+#### Trial 1 — Full Hardware Showcase & Live Sensors (~2 min)
+1. Select **`4. Maqueen Full Hardware Showcase`** from **`Examples…`**, switch to **`Manual Bench`**, and click **`Run`**.
+2. Watch the Maqueen Dashboard: red headlights (`P8`/`P12`) glow, 4 RGB underglow LEDs (`0–3`) light up in 4 colors, the `P0` buzzer beeps twice, **Servo S1** sweeps `30° → 150° → 90°`, and motors drive forward then spin in place.
+3. Click **`Left (P13)`** (`1` → `0`) or drag the **HC-SR04 Ultrasonic** slider (or **`No Echo`**) — watch Console and the Left Headlight respond live! Click **`Stop`**.
+
+#### Trial 2 — Live Virtual NEC IR Remote Driving (`P16`) (~2 min)
+1. Select **`7. NEC IR Remote Control (P16)`** and click **`Run`**.
+2. Switch the right panel to **`IR & Config`** and click **`▲`** (Up), **`|<`** (Left), **`>|`** (Right), and **`>||`** (Stop) — drive the robot around the 2D Arena live using real decoded 32-bit NEC IR pulses! Click **`Stop`**.
+
+#### Trial 3 — Physical `P0` Buzzer Slide Switch & Pin Conflicts (~2 min)
+1. Select **`6. Headlights, 4× RGB & Buzzer`**, toggle **`Buzzer P0: OFF`**, and click **`Run`** — `maqueen.play_buzzer()` stays silent while `music.play()` still plays on the micro:bit V2 rear speaker. Re-enable **`Buzzer P0: ON`**.
+2. In **`IR & Config`**, keep **`Buzzer Switch (P0)`** checked and set **Gravity `P0`** to **`Analog Input`** to see the live amber **`Pin P0 conflict`** warning banner. Restore Gravity `P0` to `None`.
+
+#### Trial 4 — Live Mid-Run Hardware Unplug & Custom Modules (~2 min)
+1. Run **`4. Maqueen Full Hardware Showcase`** until Console prints `Ultrasonic=... cm`.
+2. **Without stopping**, open **`IR & Config`** and uncheck **`HC-SR04 (P1/P2)`** — the ultrasonic cone disappears in the Arena, Console flips live to `Ultrasonic=-1 cm`, and the Hardware card shows `Detached`. Re-check it and click **`Stop`**.
+3. Click **`+ New Module`** to create a custom Python file (or try `maqueen.py` to see the amber **`custom`** override badge), then delete the test tab with its trash icon.
+
+---
+
+## 4. Two Ways to Program Your Maqueen Lite
+
+Both approaches control the **exact same virtual hardware** and transfer cleanly to a physical BBC micro:bit V2 + Maqueen Lite 4.2:
+
+1. **Using the built-in `maqueen.py` helper library:**
+   ```python
+   from microbit import *
+   import maqueen
+
+   maqueen.motor_run(maqueen.BOTH, maqueen.FORWARD, 180)
+   sleep(500)
+   maqueen.motor_stop()
+   ```
+2. **Using raw `microbit` APIs directly (no `maqueen.py` needed):**
+   ```python
+   from microbit import *
+
+   i2c.init()
+   i2c.write(0x10, bytearray([0, 0, 180]))  # Left motor forward, speed 180
+   i2c.write(0x10, bytearray([2, 0, 180]))  # Right motor forward, speed 180
+   sleep(500)
+   i2c.write(0x10, bytearray([0, 0, 0]))
+   i2c.write(0x10, bytearray([2, 0, 0]))
+   ```
+
+---
+
+## 5. Transferring Programs to Physical Hardware (Flashing `.hex`)
+
+1. Test and debug your program in the simulator (try **Realistic** mode to check for motor deadzone and drift!).
+2. Click **`.hex`** in the top control bar.
+   - If your code imports `maqueen`, our pure-MicroPython `maqueen.py` is bundled automatically.
+   - If you wrote raw `microbit`-only code (`i2c.write(0x10, ...)`), only your project files are bundled.
+   - If you created your own custom `maqueen.py` or helper modules (e.g., `my_effects.py`), all of them are packed cleanly into the micro:bit flash filesystem.
+3. Connect your BBC micro:bit V2 via USB so it appears as the **`MICROBIT`** drive, and drag-and-drop the downloaded `.hex` file onto it. Once the yellow LED stops blinking, plug the micro:bit V2 into your DFRobot Maqueen Lite 4.2 and switch power ON!
