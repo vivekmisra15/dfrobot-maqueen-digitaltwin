@@ -2,6 +2,8 @@ import {
   BookOpen,
   CheckCircle2,
   ChevronDown,
+  ChevronLeft,
+  ChevronRight,
   Clock,
   Compass,
   Cpu,
@@ -24,8 +26,8 @@ import {
   VolumeX,
   X,
 } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
-import { LIVE_PREVIEW_SNIPPET } from './content/learn101Content';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { LIVE_PREVIEW_SNIPPET, type HardwareHotspot } from './content/learn101Content';
 import { WORKBENCH_102_TOUR_STEPS, WORKBENCH_TOUR_STEPS } from './content/tourSteps';
 import { downloadProjectAsMicrobitHex } from './export/microbitHexExport';
 import { useSimulatorStore } from './store/useSimulatorStore';
@@ -45,6 +47,15 @@ import { ArenaViewport } from './ui/viewport/ArenaViewport';
 import { parseDeepLinkSearch, type Learn101Tab } from './utils/urlDeepLink';
 
 const STORAGE_KEY_WELCOME_HIDE = 'maqueen_sim_welcome_hide_v1';
+const STORAGE_KEY_HW_PEEK_SEEN = 'maqueen_sim_hw_peek_seen_v1';
+
+/** Missions that directly require micro:bit V2 buttons/LEDs, P0 switch, or the 21-key IR Remote. */
+const BOARD_INTERACTIVE_MISSIONS = new Set([
+  'microbit-buttons-music',
+  'buzzer-and-speaker',
+  'ir-remote-control',
+  'maqueen-hardware-showcase',
+]);
 
 function readHideWelcomePref(): boolean {
   try {
@@ -59,6 +70,22 @@ function writeHideWelcomePref(hide: boolean): void {
     window.localStorage.setItem(STORAGE_KEY_WELCOME_HIDE, hide ? '1' : '0');
   } catch {
     // Ignore localStorage unavailability in restricted browsing modes
+  }
+}
+
+function readHwPeekSeen(): boolean {
+  try {
+    return window.localStorage.getItem(STORAGE_KEY_HW_PEEK_SEEN) === '1';
+  } catch {
+    return false;
+  }
+}
+
+function markHwPeekSeen(): void {
+  try {
+    window.localStorage.setItem(STORAGE_KEY_HW_PEEK_SEEN, '1');
+  } catch {
+    // Ignore localStorage unavailability
   }
 }
 
@@ -113,14 +140,63 @@ export function App() {
   const [dontShowWelcome, setDontShowWelcome] = useState<boolean>(true);
   const [activeTour, setActiveTour] = useState<'101' | '102' | null>(null);
 
-  // Calm Layout & Header Menus
+  // Calm 2-Pane Default + Smooth Dynamic-Resize Hardware Push-Drawer (nothing ever covered!)
   const [openMenu, setOpenMenu] = useState<'learn' | 'project' | null>(null);
-  const [showHardwarePane, setShowHardwarePane] = useState(true);
+  const [hardwareDrawerOpen, setHardwareDrawerOpen] = useState<boolean>(false);
+  const [isPeekingHardware, setIsPeekingHardware] = useState<boolean>(false);
   const [consoleCollapsed, setConsoleCollapsed] = useState(false);
   const [rightTab, setRightTab] = useState<'hardware' | 'remote_config' | 'microbit_sensors'>(
     'hardware'
   );
   const menuContainerRef = useRef<HTMLDivElement | null>(null);
+  const peekDelayTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const peekCloseTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const peekTriggeredRef = useRef<boolean>(false);
+
+  const clearPeekTimers = useCallback(() => {
+    if (peekDelayTimerRef.current) {
+      clearTimeout(peekDelayTimerRef.current);
+      peekDelayTimerRef.current = null;
+    }
+    if (peekCloseTimerRef.current) {
+      clearTimeout(peekCloseTimerRef.current);
+      peekCloseTimerRef.current = null;
+    }
+  }, []);
+
+  const cancelAutoTuck = useCallback(() => {
+    clearPeekTimers();
+    setIsPeekingHardware(false);
+  }, [clearPeekTimers]);
+
+  const maybeAutoOpenHardwareForMission = useCallback(
+    (missionId: string | undefined) => {
+      if (!missionId || !BOARD_INTERACTIVE_MISSIONS.has(missionId)) return;
+      cancelAutoTuck();
+      if (missionId === 'ir-remote-control') {
+        setRightTab('remote_config');
+      } else {
+        setRightTab('hardware');
+      }
+      setHardwareDrawerOpen(true);
+    },
+    [cancelAutoTuck]
+  );
+
+  const maybeAutoOpenHardwareForSnippet = useCallback(
+    (spot: HardwareHotspot) => {
+      const needsBoard =
+        spot.board === 'microbit' ||
+        spot.id === 'mq-buzzer' ||
+        spot.id === 'mq-core-slot' ||
+        spot.id === 'mq-ir-servos';
+      if (!needsBoard) return;
+      cancelAutoTuck();
+      setRightTab('hardware');
+      setHardwareDrawerOpen(true);
+    },
+    [cancelAutoTuck]
+  );
 
   const showToastMsg = (text: string, tone: 'ok' | 'error' = 'ok', durationMs = 5000) => {
     if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
@@ -138,9 +214,14 @@ export function App() {
     const alreadyHidden = readHideWelcomePref();
     setDontShowWelcome(true);
 
+    if (parsed.missionId) {
+      maybeAutoOpenHardwareForMission(parsed.missionId);
+    }
+
     if (parsed.learnTab) {
       setLearn101Tab(parsed.learnTab);
     } else if (parsed.openTour) {
+      setHardwareDrawerOpen(true);
       setActiveTour('101');
     } else if (!parsed.hasAction && !alreadyHidden) {
       setShowWelcome(true);
@@ -148,8 +229,45 @@ export function App() {
 
     return () => {
       if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+      clearPeekTimers();
     };
-  }, [applyDeepLink, initRuntime]);
+  }, [applyDeepLink, clearPeekTimers, initRuntime, maybeAutoOpenHardwareForMission]);
+
+  // First-visit gentle "Peek & Tuck" once modals are closed (dynamically resizes panes; hover cancels tuck)
+  const hardwareDrawerOpenRef = useRef(hardwareDrawerOpen);
+  hardwareDrawerOpenRef.current = hardwareDrawerOpen;
+
+  useEffect(() => {
+    if (
+      peekTriggeredRef.current ||
+      hardwareDrawerOpenRef.current ||
+      showWelcome ||
+      learn101Tab !== null ||
+      activeTour !== null ||
+      showMissions ||
+      showCompat ||
+      readHwPeekSeen()
+    ) {
+      return;
+    }
+
+    peekTriggeredRef.current = true;
+    peekDelayTimerRef.current = setTimeout(() => {
+      markHwPeekSeen();
+      setIsPeekingHardware(true);
+      setHardwareDrawerOpen(true);
+      peekCloseTimerRef.current = setTimeout(() => {
+        setIsPeekingHardware(false);
+        setHardwareDrawerOpen(false);
+      }, 2600);
+    }, 400);
+  }, [
+    activeTour,
+    learn101Tab,
+    showCompat,
+    showMissions,
+    showWelcome,
+  ]);
 
   useEffect(() => {
     if (!deepLinkNotice) return;
@@ -247,11 +365,31 @@ export function App() {
     setOpenMenu(null);
     setShowWelcome(false);
     setLearn101Tab(null);
+    cancelAutoTuck();
     // Ensure all panes referenced by the tour are visible
-    setShowHardwarePane(true);
+    setHardwareDrawerOpen(true);
     setConsoleCollapsed(false);
     setActiveTour(which);
   };
+
+  const handleToggleHardwarePanel = () => {
+    cancelAutoTuck();
+    setHardwareDrawerOpen((v) => !v);
+  };
+
+  // Peripheral live-activity dots for the tucked right-edge "Hardware" tab
+  const mbLedsActive =
+    (snapshot?.microbit.displayOn ?? false) &&
+    (snapshot?.microbit.displayPixels.some((v) => v > 0) ?? false);
+  const mqLightsActive =
+    (snapshot?.maqueen.headlightLeft ?? 0) > 0 ||
+    (snapshot?.maqueen.headlightRight ?? 0) > 0 ||
+    (snapshot?.maqueen.rgbLeds.some(([r, g, b]) => r > 0 || g > 0 || b > 0) ?? false);
+  const motorsActive =
+    (snapshot?.maqueen.leftMotor.pwm ?? 0) > 0 || (snapshot?.maqueen.rightMotor.pwm ?? 0) > 0;
+  const audioActive =
+    (snapshot?.microbit.speakerActiveFreqHz ?? 0) > 0 ||
+    (snapshot?.maqueen.buzzerFreqHz ?? 0) > 0;
 
   return (
     <div className="paper-canvas-surface flex h-screen w-screen flex-col overflow-hidden bg-slate-950 text-slate-100">
@@ -609,19 +747,19 @@ export function App() {
 
           <Tooltip
             label={
-              showHardwarePane
-                ? 'Hide the right Hardware Dashboard for a wider Code + Arena view'
-                : 'Show the right Maqueen & micro:bit Hardware Dashboard'
+              hardwareDrawerOpen
+                ? 'Tuck away the Hardware Dashboard so Code & Arena expand to full width'
+                : 'Slide open the Maqueen Lite & BBC micro:bit V2 Hardware Dashboard side-by-side'
             }
           >
             <button
               type="button"
-              onClick={() => setShowHardwarePane((v) => !v)}
+              onClick={handleToggleHardwarePanel}
               aria-label="Toggle Hardware Dashboard panel"
-              aria-pressed={showHardwarePane}
+              aria-pressed={hardwareDrawerOpen}
               className={`rounded-md border p-1.5 transition ${
-                showHardwarePane
-                  ? 'border-slate-700 bg-slate-950 text-sky-400 hover:bg-slate-800'
+                hardwareDrawerOpen
+                  ? 'border-sky-500/50 bg-sky-500/10 text-sky-400 hover:bg-sky-500/20'
                   : 'border-slate-700 bg-slate-950 text-slate-400 hover:bg-slate-800 hover:text-slate-200'
               }`}
             >
@@ -694,14 +832,10 @@ export function App() {
         </div>
       )}
 
-      {/* Calm 3-Pane (or 2-Pane Focus) Desktop Workbench */}
-      <main className="grid min-h-0 flex-1 grid-cols-1 overflow-y-auto lg:grid-cols-12 lg:overflow-hidden">
+      {/* Dynamic-Resize Workbench: Code & Arena fluidly resize as the Hardware pane slides in/out (zero overlap!) */}
+      <main className="relative flex min-h-0 flex-1 flex-col overflow-y-auto lg:flex-row lg:overflow-hidden">
         {/* Pane 1: Multi-file Python Editor + Collapsible Console/Inspector Drawer */}
-        <section
-          className={`flex min-h-[420px] flex-col border-b border-slate-800 lg:min-h-0 lg:border-b-0 lg:border-r ${
-            showHardwarePane ? 'lg:col-span-4' : 'lg:col-span-5'
-          }`}
-        >
+        <section className="flex min-h-[420px] min-w-0 flex-col border-b border-slate-800 lg:min-h-0 lg:flex-[5] lg:border-b-0 lg:border-r">
           <div data-tour="editor" className="min-h-0 flex-[3] overflow-hidden">
             <PythonEditor />
           </div>
@@ -720,24 +854,92 @@ export function App() {
           </div>
         </section>
 
-        {/* Pane 2: 2D Robot Driving Arena (Builder hidden cleanly behind "Edit Arena") */}
+        {/* Pane 2: 2D Robot Driving Arena (dynamically resizes so nothing is ever covered!) */}
         <section
           data-tour="arena"
-          className={`flex min-h-[380px] flex-col border-b border-slate-800 lg:min-h-0 lg:border-b-0 ${
-            showHardwarePane ? 'lg:col-span-5 lg:border-r' : 'lg:col-span-7'
-          }`}
+          className="flex min-h-[380px] min-w-0 flex-col border-b border-slate-800 lg:min-h-0 lg:flex-[7] lg:border-b-0"
         >
           <ArenaViewport />
         </section>
 
-        {/* Pane 3: Independent Maqueen Lite 4.2 + BBC micro:bit V2 Hardware Dashboard */}
-        {showHardwarePane && (
-          <aside
-            data-tour="dashboard"
-            className="flex min-h-0 flex-col gap-3 overflow-y-auto bg-slate-950 p-3 lg:col-span-3"
+        {/* Docked Right-Edge Vertical Handle when Hardware Drawer is tucked away */}
+        {!hardwareDrawerOpen && (
+          <Tooltip
+            label="Slide open the Maqueen Lite & BBC micro:bit V2 Hardware Dashboard side-by-side"
+            placement="top"
           >
-            <div className="flex items-center justify-between gap-2">
-              <div className="flex items-center gap-1 rounded-md border border-slate-800 bg-slate-900 p-0.5 text-[11px]">
+            <button
+              type="button"
+              onClick={() => {
+                cancelAutoTuck();
+                setHardwareDrawerOpen(true);
+              }}
+              aria-label="Open Hardware Dashboard drawer"
+              className="fixed right-0 top-1/2 z-30 flex -translate-y-1/2 flex-col items-center gap-2 rounded-l-xl border border-r-0 border-slate-700 bg-slate-900/95 px-1.5 py-3 text-slate-200 shadow-lg backdrop-blur-xs transition hover:bg-slate-800 hover:pr-2"
+            >
+              <ChevronLeft className="h-3.5 w-3.5 text-sky-400" />
+              <span
+                className="text-[10px] font-bold uppercase tracking-wider text-slate-300"
+                style={{ writingMode: 'vertical-rl' }}
+              >
+                Hardware
+              </span>
+              {/* Live peripheral activity micro-dots */}
+              <span className="flex flex-col items-center gap-1 pt-0.5">
+                <span
+                  className={`h-1.5 w-1.5 rounded-full transition ${
+                    mbLedsActive || mqLightsActive ? 'bg-rose-500' : 'bg-slate-700'
+                  }`}
+                />
+                <span
+                  className={`h-1.5 w-1.5 rounded-full transition ${
+                    motorsActive ? 'bg-emerald-500' : 'bg-slate-700'
+                  }`}
+                />
+                <span
+                  className={`h-1.5 w-1.5 rounded-full transition ${
+                    audioActive ? 'bg-amber-500' : 'bg-slate-700'
+                  }`}
+                />
+              </span>
+            </button>
+          </Tooltip>
+        )}
+
+        {/* Pane 3: Smooth Side-by-Side Push-Drawer (shrinks/expands width dynamically — never covers the Arena!) */}
+        <aside
+          data-tour={hardwareDrawerOpen ? 'dashboard' : undefined}
+          aria-hidden={!hardwareDrawerOpen}
+          onMouseEnter={() => {
+            if (isPeekingHardware) cancelAutoTuck();
+          }}
+          onMouseDown={() => {
+            if (isPeekingHardware) cancelAutoTuck();
+          }}
+          className={`shrink-0 overflow-hidden bg-slate-950 transition-[width,opacity] duration-300 ease-out ${
+            hardwareDrawerOpen
+              ? 'w-full border-t border-slate-800 opacity-100 lg:w-[356px] lg:border-l lg:border-t-0'
+              : 'pointer-events-none h-0 w-0 border-0 opacity-0 lg:h-auto'
+          }`}
+        >
+          <div className="flex h-full w-full flex-col gap-3 overflow-y-auto p-3 lg:w-[356px]">
+            {isPeekingHardware && (
+              <div className="flex items-center justify-between gap-2 rounded-lg border border-sky-500/40 bg-sky-500/10 px-2.5 py-1.5 text-[11px] text-sky-300">
+                <span>
+                  <strong>Hardware Panel:</strong> Hover to keep open, or let it tuck to the right edge.
+                </span>
+                <button
+                  type="button"
+                  onClick={cancelAutoTuck}
+                  className="shrink-0 rounded border border-sky-500/40 px-1.5 py-0.5 text-[10px] font-semibold hover:bg-sky-500/20"
+                >
+                  Keep
+                </button>
+              </div>
+            )}
+
+            <div className="flex items-center justify-between gap-1.5">
+              <div className="flex items-center gap-0.5 rounded-md border border-slate-800 bg-slate-900 p-0.5 text-[11px]">
                 <Tooltip label="Live Maqueen Lite 4.2 motors, LEDs, buzzer, servos & micro:bit V2 board">
                   <button
                     type="button"
@@ -779,24 +981,35 @@ export function App() {
                 </Tooltip>
               </div>
 
-              <Tooltip
-                label={
-                  sabEnabled
-                    ? 'Engine healthy: Worker + SharedArrayBuffer active (instant Pause, Step & live edits)'
-                    : 'Compatibility fallback mode active (Cross-Origin Isolation unavailable)'
-                }
-              >
-                <span className="flex items-center gap-1.5 px-1 text-[10px] font-medium text-slate-400">
+              <div className="flex items-center gap-1.5">
+                <Tooltip
+                  label={
+                    sabEnabled
+                      ? 'Engine healthy: Worker + SharedArrayBuffer active'
+                      : 'Compatibility fallback mode active'
+                  }
+                >
                   <span
                     className={`h-2 w-2 rounded-full ${
                       sabEnabled ? 'bg-emerald-500' : 'bg-amber-500'
                     }`}
                   />
-                  <span className="hidden 2xl:inline">
-                    {sabEnabled ? 'SAB Ready' : 'Fallback'}
-                  </span>
-                </span>
-              </Tooltip>
+                </Tooltip>
+
+                <Tooltip label="Tuck Hardware panel back to the right edge for wider Code & Arena">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      cancelAutoTuck();
+                      setHardwareDrawerOpen(false);
+                    }}
+                    aria-label="Tuck Hardware drawer"
+                    className="rounded border border-slate-700 bg-slate-900 p-1 text-slate-400 transition hover:bg-slate-800 hover:text-slate-100"
+                  >
+                    <ChevronRight className="h-3.5 w-3.5" />
+                  </button>
+                </Tooltip>
+              </div>
             </div>
 
             {rightTab === 'hardware' && (
@@ -814,14 +1027,15 @@ export function App() {
                 <SensorControlPanel />
               </>
             )}
-          </aside>
-        )}
+          </div>
+        </aside>
       </main>
 
       {showMissions && (
         <MissionsModal
           onClose={() => setShowMissions(false)}
           onNotify={(text, tone) => showToastMsg(text, tone, 4500)}
+          onMissionLoaded={maybeAutoOpenHardwareForMission}
         />
       )}
       {showCompat && <CompatibilityModal onClose={() => setShowCompat(false)} />}
@@ -831,6 +1045,7 @@ export function App() {
           onClose={() => setLearn101Tab(null)}
           onStartTour={() => startTour('101')}
           onNotify={(text, tone) => showToastMsg(text, tone, 5500)}
+          onSnippetLoaded={maybeAutoOpenHardwareForSnippet}
         />
       )}
       {showWelcome && (

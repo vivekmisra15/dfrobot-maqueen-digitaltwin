@@ -38,7 +38,8 @@ Write genuine MicroPython in the browser, watch every onboard LED, motor, servo,
 
 ### Calm Studio UI, Themes, Onboarding & Hardware 101
 - **`Paper Lab` (Light Default) & `Night Lab` (Dark) Themes:** Warm architectural linen-and-porcelain light workspace with matching light CodeMirror syntax highlighting and a 1-click theme switcher.
-- **Decluttered Workspace & Hover Tooltips:** Consolidated **`Missions`**, **`Learn ▾`**, and **`Project ▾`** controls, on-demand **`Edit Arena`** builder toggle, collapsible Hardware & Console panes, and plain-English hover tooltips on every button.
+- **Spacious 2-Pane Default + Dynamic-Resize Hardware Push-Drawer:** Opens with generous Code + Arena room while the right-hand Hardware Dashboard gently peeks once on first visit before tucking into a slim **`◀ Hardware`** edge tab (with live LED/motor/audio dots); opening it dynamically resizes Code & Arena side-by-side so nothing is ever covered, and micro:bit/IR/buzzer missions auto-open it automatically.
+- **Decluttered Controls & Hover Tooltips:** Consolidated **`Missions`**, **`Learn ▾`**, and **`Project ▾`** controls, on-demand **`Edit Arena`** builder toggle, collapsible Console drawer, and plain-English hover tooltips on every button.
 - **Minimal Welcome Splash + Tour 101 & Workbench 102:** Clean 2-choice startup screen plus beginner (**Tour 101**) and optional power-user (**Workbench 102**) guided tours — all reopenable anytime from **`Learn ▾`**.
 - **Interactive Hardware & MicroPython 101 Explorer:** Clickable diagrams of **BBC micro:bit V2** and **DFRobot Maqueen Lite 4.2** with plain-English explanations, 1-click **"Try in Simulator"** snippets, and a MicroPython Quick Reference cheat sheet.
 - **Shareable & Book QR Deep-Links:** Link directly to any mission (`?m=9`), arena (`&a=curved-line-track`), physics preset (`&physics=realistic`), or 101 guide (`?learn=maqueen`) with automatic non-destructive backup of any unsaved student draft.

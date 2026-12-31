@@ -19,7 +19,7 @@
 
 ## 2. Guided Screen Tour
 
-The workbench is organized into a **3-pane desktop layout** underneath a single top control bar:
+The workbench opens in a **spacious 2-pane desktop layout** (Code + Console on the left, wide 2D Driving Arena on the right) underneath a single calm top control bar — with the **Hardware Dashboard** tucked cleanly into a right-edge push-drawer (`◀ Hardware`) that dynamically resizes Code & Arena side-by-side when opened so nothing is ever covered:
 
 ### A. Top Control Bar
 - **Project Name:** Click to rename your current project before saving or exporting.
@@ -38,7 +38,7 @@ The workbench is organized into a **3-pane desktop layout** underneath a single 
   - **Watch 5-Second Live Preview:** Runs a quick visual showcase driving Maqueen, glowing RGB LEDs, and sweeping Servo `S1`.
   - **Reopen Welcome Splash Screen:** Reopens the clean 2-choice startup screen anytime.
 - **`Project ▾` Menu:** Consolidates **Save Project Locally**, **Export `.hex` for Real micro:bit V2** (offline bundling `main.py`, custom `.py` modules, and built-in `maqueen.py`), **Hardware & API Compatibility Matrix**, and your **Saved Projects (`N`)** list.
-- **Hardware Panel Toggle (Sidebar Icon):** Hides or shows the right Hardware Dashboard for an ultra-calm 2-pane Code + Arena view whenever you want extra room.
+- **Hardware Drawer Toggle (Sidebar Icon):** Smoothly opens or tucks away the right Hardware Dashboard pane (dynamically resizing Code & Arena side-by-side).
 - **Theme Switcher (`☾` / `☀`):** Switch anytime between **`Paper Lab` (Light, default)** — a calm warm-linen architectural desk theme — and **`Night Lab` (Dark)**, remembered in your browser.
 - **Speaker Mute Toggle (far right):** Mutes or unmutes synthesized sound from both the micro:bit V2 speaker and Maqueen `P0` buzzer. *(Hover over any button in the app for a quick plain-English description!)*
 
@@ -79,8 +79,12 @@ Watch your Maqueen Lite drive on a true-scale **120 cm × 80 cm** tabletop arena
   - **Translucent `±15°` Ultrasonic Cone:** Displays the live 9-ray HC-SR04 sound beam bouncing off obstacles and walls with a floating distance pill (`cm`).
 - **Live Telemetry Strip (Bottom):** Real-time `(X, Y)` position in cm, compass heading (`0°–359°`, coupled live to `compass.heading()`), speed (`cm/s`), total distance driven (`Dist`), live `L`/`R` line sensor bits, ultrasonic distance, and collision counter (`Hits`).
 
-### D. Right Pane — Live Hardware Dashboard
-Use the 3 top switcher tabs (`Hardware`, `IR & Config`, `V2 Sensors`) to inspect and interact with every component independently of the 2D Arena. The green **`Worker + SAB`** pill confirms background execution and instant real-time controls are active.
+### D. Right Push-Drawer — Live Hardware Dashboard *(Dynamic Resize, Zero Overlap)*
+On your first visit (after closing the Welcome splash), the Hardware Dashboard gently **peeks out side-by-side for ~2.6 seconds** so you immediately know where it lives (hovering inside cancels auto-tuck!) and then glides neatly into a slim vertical **`◀ Hardware`** edge tab on the right — complete with **3 live peripheral activity dots** (red = LEDs/headlights, green = motors spinning, amber = speaker/buzzer).
+- **Dynamic Side-by-Side Resize (Nothing Covered!):** Clicking **`◀ Hardware`** (or the top-bar sidebar icon) smoothly widens the Hardware pane (`356 px`) while Code & the 2D Arena dynamically resize beside it so you can see your entire track and hardware at the same time. Click **`▶`** anytime to tuck it back for extra room.
+- **Smart Auto-Open:** Loading board-interactive missions or 101 snippets (like **Mission 1: micro:bit Buttons & Display**, **Mission 4: Buzzer `P0`**, **Mission 12: NEC IR Remote** — which opens straight onto the 21-key remote!, or **micro:bit 101** snippets) automatically opens the Hardware pane side-by-side so you never miss the 5×5 LEDs or buttons.
+
+Use the 3 top switcher tabs (`Hardware`, `IR & Config`, `V2 Sensors`) to inspect and interact with every component independently of the 2D Arena. The green status dot confirms background `Worker + SAB` real-time execution is active.
 
 #### 1. `Hardware` Tab — Maqueen Lite 4.2 (`ROB0148`) + BBC micro:bit V2
 - **Maqueen Lite 4.2 Card:**

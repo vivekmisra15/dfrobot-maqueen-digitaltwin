@@ -175,3 +175,13 @@
   - `npm test`: **`62 / 62` Vitest tests passing across 10 test suites in `1.75 s`** — including 7 deep-link/draft-safety unit tests (`tests/unit/urlDeepLink.test.ts`) and headless MicroPython WASM execution of all 15 Learn 101 + Live Preview snippets plus both Tour 101 & Tour 102 assertions (`tests/integration/learn101Snippets.test.ts`).
   - Both root `npm run build` and GitHub Pages subpath `VITE_BASE_PATH=/dfrobot-maqueen-digitaltwin/ npm run build` succeeded cleanly.
   - **Live Browser QA (`http://localhost:5173/` at `1440×900` & `1280×800`):** Verified Paper Lab (Light) contrast, full Night Lab (Dark) switching, minimal 2-choice Welcome splash, single-row `1280×800` & `1440×900` headers, `Learn ▾` & `Project ▾` menus, Tour 101 & Workbench 102 completion, collapsible `Edit Arena` & Hardware panel, hover tooltips, deep-links, and **0 console errors**.
+
+---
+
+### 2026-12-31 — v1.1.1 Uplift: Calm 2-Pane Default + Dynamic-Resize Peek-and-Tuck Hardware Drawer (`ADR-020`)
+- **Built (`App.tsx`, `MissionsModal.tsx`, `Learn101Modal.tsx`, `tourSteps.ts`):**
+  - Switched default desktop layout to a spacious **2-pane Code + Arena workspace** (`lg:flex-[5]` / `lg:flex-[7]`) paired with a smooth **dynamic-resize right-edge Hardware Push-Drawer** (`w-0` ↔ `lg:w-[356px]`, `transition-[width,opacity] duration-300 ease-out`) so Code and the 2D Arena fluidly resize side-by-side whenever Hardware opens — **nothing is ever covered**.
+  - Added a slim vertical **`◀ Hardware`** docked edge tab with 3 live peripheral activity dots (red = LEDs/headlights, green = motors spinning, amber = speaker/buzzer) when tucked away.
+  - Implemented one-time first-visit gentle **Peek & Tuck** (`400 ms` delay after modals clear → `2.6 s` smooth side-by-side peek → auto-tuck, cancelled immediately if user hovers/clicks inside the drawer; persisted via `maqueen_sim_hw_peek_seen_v1`).
+  - Added context-aware **Smart Auto-Open** so loading board-interactive missions (`1`, `4`, `12` opening straight onto `IR & Config`, `16`) or micro:bit/buzzer/servo 101 snippets automatically slides open the Hardware pane side-by-side.
+- **Verification:** `tsc --noEmit` (0 errors), `62 / 62` Vitest tests passing (`1.77 s`), production subpath build clean (`1.68 s`), and live browser QA (`1440×900`) verifying first-load peek & auto-tuck, dynamic side-by-side resize (`Edit Arena right=1076px <= Hardware left=1084px` — zero overlap), single-row Arena controls in both 2-pane and 3-pane states, Mission 12 auto-opening straight to the 21-key IR remote, and **0 console errors**.

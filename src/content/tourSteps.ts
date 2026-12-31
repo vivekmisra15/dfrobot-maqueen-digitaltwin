@@ -50,10 +50,10 @@ export const WORKBENCH_TOUR_STEPS: TourStep[] = [
   {
     id: 'tour-dashboard',
     anchor: 'dashboard',
-    title: '4. Live Maqueen & micro:bit Hardware',
-    subtitle: 'Right Pane',
-    body: 'Every component has its own live indicator: motors, headlights (P8/P12), 4× RGB LEDs (P15), P0 buzzer switch, line sensors, servos, and the micro:bit V2 board.',
-    tip: 'You can hide or reopen this Hardware pane anytime from the top-right panel toggle for more space.',
+    title: '4. Slide-Out Maqueen & micro:bit Hardware',
+    subtitle: 'Right Side Pane',
+    body: 'Every component has its own live indicator: motors, headlights (P8/P12), 4× RGB LEDs (P15), P0 buzzer switch, line sensors, servos, and the micro:bit V2 board. By default it tucks neatly into the right-edge "Hardware" tab — and dynamically resizes Code & Arena when opened so nothing is ever covered!',
+    tip: 'Click the ▶ button (or the top-right sidebar icon) anytime to tuck/open it — and micro:bit/IR missions open it automatically.',
     preferredPlacement: 'left',
   },
   {

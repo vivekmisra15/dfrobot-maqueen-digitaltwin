@@ -27,6 +27,7 @@ interface Learn101ModalProps {
   onClose: () => void;
   onStartTour: () => void;
   onNotify: (text: string, tone?: 'ok' | 'error') => void;
+  onSnippetLoaded?: (spot: HardwareHotspot) => void;
 }
 
 function MicrobitDiagramSvg({
@@ -287,6 +288,7 @@ export function Learn101Modal({
   onClose,
   onStartTour,
   onNotify,
+  onSnippetLoaded,
 }: Learn101ModalProps) {
   const loadSnippetProject = useSimulatorStore((s) => s.loadSnippetProject);
   const [tab, setTab] = useState<Learn101Tab>(initialTab);
@@ -323,6 +325,7 @@ export function Learn101Modal({
       arenaId: spot.snippetArenaId,
       autoRun: true,
     });
+    onSnippetLoaded?.(spot);
     onClose();
     const backupNote = res.backedUp
       ? ' (Your previous unsaved code was backed up under Saved.)'

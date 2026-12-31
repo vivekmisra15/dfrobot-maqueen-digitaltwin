@@ -20,9 +20,11 @@ const CATEGORY_TABS: Array<{ id: 'all' | MissionCategory; label: string }> = [
 export function MissionsModal({
   onClose,
   onNotify,
+  onMissionLoaded,
 }: {
   onClose: () => void;
   onNotify?: (text: string, tone?: 'ok' | 'error') => void;
+  onMissionLoaded?: (missionId: string) => void;
 }) {
   const loadStarterProject = useSimulatorStore((s) => s.loadStarterProject);
   const projectName = useSimulatorStore((s) => s.projectName);
@@ -45,6 +47,7 @@ export function MissionsModal({
 
   const handleLoad = (mission: StarterProject, autoRun: boolean) => {
     loadStarterProject(mission.id, autoRun);
+    onMissionLoaded?.(mission.id);
     onClose();
   };
 
