@@ -1,5 +1,6 @@
 import {
   BookOpen,
+  CheckCircle2,
   Clock,
   Cpu,
   Download,
@@ -13,6 +14,7 @@ import {
   StepForward,
   Volume2,
   VolumeX,
+  X,
 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { downloadProjectAsMicrobitHex } from './export/microbitHexExport';
@@ -58,8 +60,9 @@ export function App() {
   const setProjectName = useSimulatorStore((s) => s.setProjectName);
   const saveCurrentProject = useSimulatorStore((s) => s.saveCurrentProject);
   const loadSavedProject = useSimulatorStore((s) => s.loadSavedProject);
+  const logSystemMessage = useSimulatorStore((s) => s.logSystemMessage);
 
-  const [toast, setToast] = useState<string | null>(null);
+  const [toast, setToast] = useState<{ text: string; tone: 'ok' | 'error' } | null>(null);
   const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [exportingHex, setExportingHex] = useState(false);
   const [showMissions, setShowMissions] = useState(false);
@@ -75,10 +78,10 @@ export function App() {
     };
   }, [initRuntime]);
 
-  const showToastMsg = (msg: string) => {
+  const showToastMsg = (text: string, tone: 'ok' | 'error' = 'ok', durationMs = 5000) => {
     if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
-    setToast(msg);
-    toastTimerRef.current = setTimeout(() => setToast(null), 2600);
+    setToast({ text, tone });
+    toastTimerRef.current = setTimeout(() => setToast(null), durationMs);
   };
 
   const simMs = snapshot?.simTimeMs ?? 0;
@@ -88,7 +91,7 @@ export function App() {
 
   const handleSave = async () => {
     await saveCurrentProject();
-    showToastMsg('Project saved!');
+    showToastMsg('Project saved locally in browser!', 'ok', 3500);
   };
 
   const handleExportHex = async () => {
@@ -96,10 +99,13 @@ export function App() {
     setExportingHex(true);
     try {
       const info = await downloadProjectAsMicrobitHex(projectName, files);
-      showToastMsg(`Exported .hex (${info.bundledFiles.join(', ')})`);
+      const summary = `Exported ${info.filename} — bundled: ${info.bundledFiles.join(', ')} (${info.usedBytes}/${info.totalBytes} B)`;
+      showToastMsg(summary, 'ok', 5500);
+      logSystemMessage(`[.hex Export] ${summary}`);
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);
-      showToastMsg(`Hex export error: ${msg}`);
+      showToastMsg(`Hex export error: ${msg}`, 'error', 6000);
+      logSystemMessage(`[.hex Export Error] ${msg}`);
     } finally {
       setExportingHex(false);
     }
@@ -318,10 +324,30 @@ export function App() {
         </div>
       </header>
 
-      {/* Non-intrusive floating toast for Save / .hex Export */}
+      {/* Prominent floating toast anchored right below the top bar */}
       {toast && (
-        <div className="pointer-events-none fixed bottom-4 right-4 z-40 rounded-lg border border-emerald-500/40 bg-slate-900/95 px-3.5 py-2 text-xs font-medium text-emerald-300 shadow-xl backdrop-blur">
-          {toast}
+        <div
+          role="status"
+          className={`fixed right-3 top-14 z-50 flex max-w-lg items-center gap-2 rounded-lg border px-3.5 py-2.5 text-xs font-medium shadow-2xl backdrop-blur ${
+            toast.tone === 'error'
+              ? 'border-rose-500/50 bg-rose-950/95 text-rose-200'
+              : 'border-emerald-500/50 bg-slate-900/95 text-emerald-300'
+          }`}
+        >
+          <CheckCircle2
+            className={`h-4 w-4 shrink-0 ${
+              toast.tone === 'error' ? 'text-rose-400' : 'text-emerald-400'
+            }`}
+          />
+          <span className="leading-snug">{toast.text}</span>
+          <button
+            type="button"
+            onClick={() => setToast(null)}
+            aria-label="Dismiss notification"
+            className="ml-1 rounded p-0.5 text-slate-400 hover:bg-slate-800 hover:text-slate-100"
+          >
+            <X className="h-3.5 w-3.5" />
+          </button>
         </div>
       )}
 

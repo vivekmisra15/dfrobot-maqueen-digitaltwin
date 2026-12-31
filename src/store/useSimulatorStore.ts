@@ -113,6 +113,7 @@ export interface SimulatorStoreState {
   setSpeed: (speedPercent: number) => void;
   toggleMute: () => void;
   clearConsole: () => void;
+  logSystemMessage: (text: string) => void;
   jumpToSource: (file: string, line: number) => void;
 
   // File & Project actions
@@ -520,6 +521,22 @@ export const useSimulatorStore = create<SimulatorStoreState>((setState, getState
 
   clearConsole: () => {
     setState({ consoleEntries: [] });
+  },
+
+  logSystemMessage: (text) => {
+    setState((state) => {
+      const nextId =
+        state.consoleEntries.length > 0
+          ? state.consoleEntries[state.consoleEntries.length - 1].id + 1
+          : 1;
+      const simTimeMs = state.snapshot?.simTimeMs ?? 0;
+      return {
+        consoleEntries: [
+          ...state.consoleEntries,
+          { id: nextId, stream: 'system' as const, text, simTimeMs },
+        ].slice(-500),
+      };
+    });
   },
 
   jumpToSource: (file, line) => {
