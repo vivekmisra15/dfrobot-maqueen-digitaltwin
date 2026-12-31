@@ -3,7 +3,7 @@
 > **What this document is:** A chronological record of every major architectural, hardware, and product decision made during the DFRobot Maqueen Lite Digital Twin project — including **what we chose**, **what else we considered**, **why we chose it**, and **what could make us revisit it**.
 >
 > **Living document:** A new entry is added whenever a key decision is made, revised, or validated by a technical spike.  
-> **Last updated:** 2026-12-30 (Phase 5 v1.0 Release — ADR-001 through ADR-017)
+> **Last updated:** 2026-12-31 (v1.1 Release — ADR-001 through ADR-020)
 
 ---
 
@@ -28,6 +28,9 @@
 | [ADR-015](#adr-015-wysiwyg-floor-raster-caching-live-sab-physics-toggles--auto-coupled-imu) | 2026-12-29 | Phase 3 Arena Architecture: Shared-Algorithm Offscreen WYSIWYG Floor Cache, Live SAB `Ideal`/`Realistic` & `Live Arena`/`Manual Bench` Toggles & Auto-Coupled Compass (`-1` Sentinel) | Accepted | Phase 3 |
 | [ADR-016](#adr-016-lock-free-sharedarraybuffer-world-mutation-ring-for-live-mid-run-arena-editing) | 2026-12-29 | Phase 4 Live Builder: Lock-Free 4 KB `SharedArrayBuffer` SPSC Ring (`WorldMutationBus`) for Sub-2ms Mid-Run Obstacle Dragging & Floor Painting | Accepted | Phase 4 |
 | [ADR-017](#adr-017-same-line-statement-hooks-for-single-step-debugging-finally-unwind-budget--offline-v2-hex-export) | 2026-12-30 | Phase 5 Debugger & Export: 3-Tier Same-Line Statement Instrumentation with `finally:` Unwind Budget & Offline `@microbit/microbit-fs` V2 `.hex` Bundling | Accepted | Phase 5 |
+| [ADR-018](#adr-018-minimal-2-choice-welcome-splash-learn--menu-tour-101--102--hardware-101-explorer) | 2026-12-31 | v1.1 Onboarding & Learn 101: Minimal 2-Choice Splash, Unified `Learn ▾` Menu, Beginner Tour 101 + Optional Power-Tools Tour 102 & Interactive SVG Board Explorers | Accepted | v1.1 |
+| [ADR-019](#adr-019-permanent-book-qr-deep-link-url-contract--non-destructive-draft-auto-backup) | 2026-12-31 | v1.1 Book Companion Contract: Compact QR-Friendly Deep-Links (`?m=9`, `?learn=maqueen`) with Forward-Compatible `mode=` Hook & Non-Destructive Auto-Backup | Accepted | v1.1 |
+| [ADR-020](#adr-020-dual-theme-paper-lab--night-lab-css-token-architecture--progressive-disclosure-workbench) | 2026-12-31 | v1.1 Calm Studio UX: Scoped Tailwind v4 `Paper Lab` (Light Default) / `Night Lab` (Dark) Theme System, Collapsed `Edit Arena` & Collapsible Panels | Accepted | v1.1 |
 
 ---
 
@@ -252,6 +255,41 @@
   3. **Offline V2 `.hex` Export (`@microbit/microbit-fs` + bundled MIT `micropython-microbit-v2.1.2.hex`):** Serve the official 1.21 MB MIT V2 firmware from `public/firmware/micropython-microbit-v2.hex` and pack `main.py`, custom `.py` modules, and (automatically when imported and not overridden) pure-MicroPython `maqueen.py` completely offline in the browser.
 - **Alternatives Considered:** Fetching firmware `.hex` from GitHub at export time (rejected — breaks offline/local-first Principle #10 and risks CORS failures) or building custom MicroPython WASM with `sys.settrace` (rejected — unnecessary build complexity given our clean 3-tier fallback instrumentor).
 - **Trade-offs / Revisit Trigger:** Adds 1.21 MB static firmware asset under `public/firmware/` (loaded lazily only when the user clicks `.hex`, zero impact on initial page load).
+
+---
+
+### ADR-018: Minimal 2-Choice Welcome Splash, `Learn ▾` Menu, Tour 101 & 102 & Hardware 101 Explorer
+- **Date:** 2026-12-31
+- **Status:** Accepted (Validated by `learn101Snippets.test.ts` + live browser QA)
+- **Context:** Landing directly in a dense 3-pane engineering workbench can overwhelm first-time learners, yet an overly wordy welcome screen creates its own clutter. Returning users also need an obvious, always-available way to re-trigger Hardware 101, Welcome, or guided tours — and deep tab-level walkthroughs should remain optional rather than lengthening initial onboarding.
+- **Decision:** Build a calm, zero-external-dependency onboarding suite unified under one top-bar **`Learn ▾`** menu:
+  1. `WelcomeModal` trimmed to 2 unmistakable choices (**Interactive Hardware & MicroPython 101 Explorer** vs. **Skip 101 → 6-Step Guided Tour**, plus a quiet *Go straight to coding* link).
+  2. `SpotlightTour` powering both **Tour 101** (6 beginner steps) and user-triggered **Workbench 102: Power Tools Tour** (5 deep-dive steps covering multi-file/Single-Step, Charts/Pins/I2C/Events, `Edit Arena` Builder, `IR & Config`/`V2 Sensors`, and `.hex` export).
+  3. `Learn101Modal` providing interactive clickable SVG diagrams for BBC micro:bit V2 (6 hotspots) and Maqueen Lite 4.2 (8 hotspots) with runnable **"Try in Simulator"** snippets plus a 4-card MicroPython Quick Reference.
+- **Alternatives Considered:** Adding third-party tour libraries (rejected — unnecessary dependency) or merging Tour 102 into Tour 101 (rejected — keeps first-time tour under 60 seconds).
+- **Trade-offs / Revisit Trigger:** Every Learn 101 snippet and both tour step arrays are verified in CI by `tests/integration/learn101Snippets.test.ts`.
+
+---
+
+### ADR-019: Permanent Book QR Deep-Link URL Contract & Non-Destructive Draft Auto-Backup
+- **Date:** 2026-12-31
+- **Status:** Accepted (Validated by `urlDeepLink.test.ts` + live browser QA)
+- **Context:** Companion book chapters will link readers straight into specific missions, courses, physics modes, or Hardware 101 tabs via printed QR codes. Printed QR codes benefit from short URLs (lower density, faster scanning), must remain stable across future releases (including v1.2 Challenge Mode), and must never silently destroy a student's own unsaved code when opened.
+- **Decision:** Implement a pure, unit-tested parser/builder (`src/utils/urlDeepLink.ts`) supporting compact numeric mission shorthands (`?m=9`), canonical slugs (`?mission=black-line-follower`), arena (`?a=`), physics (`?physics=`), Learn 101 (`?learn=`), tour (`?tour=1`), autorun (`?autorun=1`), and a forward-compatible `?mode=challenge|solution` hook for v1.2. Deep-links execute before IndexedDB workspace hydration so they take precedence cleanly, while `isCustomWorkspaceFiles()` inspects any displaced custom student code and automatically snapshots it into `Project → Saved → Auto-Backup: Previous Draft`.
+- **Alternatives Considered:** Hash-based routing (`#/mission/9`) (rejected — query params work seamlessly across both GitHub Pages subpaths and future root custom domains on Cloudflare Pages) or overwriting local workspace directly (rejected — risks frustrating students who lose code after scanning a book QR code).
+- **Trade-offs / Revisit Trigger:** Mission numbers `1..17` and canonical slugs in `starterProjects.ts` are now treated as permanent external contract identifiers; future reorganizations should preserve aliases rather than breaking existing numbers/slugs.
+
+---
+
+### ADR-020: Dual-Theme (`Paper Lab` / `Night Lab`) CSS Token Architecture & Progressive-Disclosure Workbench
+- **Date:** 2026-12-31
+- **Status:** Accepted (Validated across Light & Dark browser QA at `1440×900` and `1280×800`)
+- **Context:** Dark-only IDE styling with 15 top-bar buttons and permanently visible Arena Builder controls felt visually overwhelming to learners and educators who prefer a warm, book-like light studio environment.
+- **Decision:**
+  1. **Scoped Dual-Theme System (`src/index.css`, `index.html`, `PythonEditor.tsx`, `ArenaViewport.tsx`):** Default to **`Paper Lab` (Light)** via strictly scoped `:root[data-theme="light"]` Tailwind v4 CSS custom properties (warm linen `#f3f1eb`, porcelain `#fcfbf8`, deep slate-ink `#141c27`, studio cobalt `#2563eb`, calm emerald `#0f8a5f`, warm terracotta-amber `#d96b27`) + flash-free inline `<head>` script + CodeMirror `Compartment` light/dark syntax switching + themed 2D Arena stage, while keeping physical SVG PCBs authentic matte-black hardware. Toggling to **`Night Lab` (Dark)** restores Tailwind's dark palette cleanly across 100% of panels.
+  2. **Progressive Disclosure & Instant Hover Tooltips (`App.tsx`, `ArenaViewport.tsx`, `ConsoleAndLogsPanel.tsx`, `Tooltip.tsx`):** Consolidate top bar to calm controls (`Missions`, `Learn ▾`, `Project ▾`, Hardware Panel toggle, Theme toggle, Mute), hide Arena Builder behind **`Edit Arena`** by default, add Console collapse toggle, and wrap buttons in viewport-clamped `<Tooltip>` descriptions.
+- **Alternatives Considered:** Maintaining duplicated `dark:` utility classes on hundreds of elements (rejected — prone to drift and missed panels) or bare `:root` light overrides (rejected — caught during QA because bare `:root` bled into `[data-theme="dark"]`).
+- **Trade-offs / Revisit Trigger:** Solid colored buttons use `.btn-on-solid:not(:disabled)` strictly in active states so light-mode inactive/disabled labels remain high-contrast. Dedicated student Wiki links remain parked for v1.4+.
 
 ---
 

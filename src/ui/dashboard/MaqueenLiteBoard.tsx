@@ -501,8 +501,8 @@ export function MaqueenLiteBoard() {
               }
               className={`flex items-center justify-between rounded border px-2.5 py-1.5 font-medium transition ${
                 liveVal === 0
-                  ? 'border-sky-500/50 bg-slate-950 text-white'
-                  : 'border-slate-600 bg-slate-200 text-slate-950'
+                  ? 'border-sky-500/70 bg-[#141c27] text-white'
+                  : 'border-slate-500 bg-white text-[#141c27]'
               }`}
             >
               <span>{label}</span>

@@ -156,9 +156,19 @@ We build in clear, usable milestones — at the end of every phase, you get a re
 
 ---
 
+### [x] v1.1 — Calm Studio UI, Light/Dark Themes, Interactive 101 & Book QR Deep-Links *(Complete)*
+**What it gives you:** A calm, unhurried studio look with Light & Dark themes, a decluttered workspace, interactive clickable hardware guides, beginner + power-user tours, and permanent book QR links!
+- **`Paper Lab` (Light, Default) & `Night Lab` (Dark) Themes:** Opens in a warm architectural linen-and-porcelain light theme with matching light Python syntax highlighting and crisp physical PCB cards, plus a 1-click **Moon/Sun** toggle to switch to Dark `Night Lab` anytime.
+- **Calm, Decluttered Workspace & Hover Tooltips:** Consolidated top bar (**`Missions`**, **`Learn ▾`**, **`Project ▾`**), Arena Builder tucked neatly behind **`Edit Arena`**, 1-click collapsible **Hardware Dashboard** and **Console** panels, and instant plain-English hover tooltips on every button.
+- **Minimal 2-Choice Welcome Splash + Always-Accessible `Learn ▾` Menu:** First-time visitors choose directly between **Hardware & MicroPython 101 Explorer** or **Skip 101 → 6-Step Guided Tour** (or jump straight to coding). Returning users can open **`Learn ▾`** anytime to re-launch **101 Explorer**, **Tour 101**, the user-triggered **Workbench 102: Power Tools Tour**, **5-Second Live Preview**, or the **Welcome Splash**.
+- **Interactive Hardware & MicroPython 101 Explorer:** Clickable diagrams of **BBC micro:bit V2 ("The Brain")** and **DFRobot Maqueen Lite 4.2 ("The Body")** plus a **MicroPython Quick Reference** cheat sheet — click any part for a plain-English explanation, analogy, and 1-click **"Try in Simulator"** live demo!
+- **Permanent Book/QR Deep-Links & Non-Destructive Draft Backup:** Direct links like `?m=9`, `?m=11&physics=realistic`, or `?learn=maqueen` jump straight to any mission, arena, or 101 tab (plus a **Copy QR Link** button inside `Missions`), automatically backing up any unsaved custom code under **`Project → Saved → Auto-Backup: Previous Draft`**.
+
+---
+
 ## 6. How We Keep Quality High
 
 Every time we finish a phase (and before starting the next), we verify our simulator three ways:
-1. **Automated Hardware, Mission & `.hex` Checks (`54` passing tests today):** Fast tests that run real MicroPython code automatically in ~1.5 seconds to verify motors, lights, sensors, IR decoding, pin conflicts, physics kinematics, all 17 guided missions, live mid-run arena editing, multi-file source-line attribution, telemetry recording, real `.hex` filesystem round-tripping, and exact repeatability.
+1. **Automated Hardware, Mission & `.hex` Checks (`62` passing tests today):** Fast tests that run real MicroPython code automatically in ~1.7 seconds to verify motors, lights, sensors, IR decoding, pin conflicts, physics kinematics, all 17 guided missions, all 15 Learn 101 & Live Preview snippets, deep-link parsing & draft protection, live mid-run arena editing, multi-file source-line attribution, telemetry recording, real `.hex` filesystem round-tripping, and exact repeatability.
 2. **Live Browser Walkthroughs:** We run the real app in a browser after every milestone to confirm buttons, visual indicators, audio, and error handling work smoothly with zero browser errors.
 3. **Technical Progress Journal:** Every engineering lesson and bug we catch along the way is recorded in [BUILD_PROGRESS_AND_LEARNING_LOG.md](./BUILD_PROGRESS_AND_LEARNING_LOG.md).

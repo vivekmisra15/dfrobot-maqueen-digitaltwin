@@ -1,12 +1,70 @@
 import { autocompletion, type CompletionContext } from '@codemirror/autocomplete';
 import { python } from '@codemirror/lang-python';
 import { oneDark } from '@codemirror/theme-one-dark';
-import { EditorState, StateEffect, StateField } from '@codemirror/state';
+import { Compartment, EditorState, StateEffect, StateField } from '@codemirror/state';
 import { Decoration, type DecorationSet } from '@codemirror/view';
 import { EditorView, basicSetup } from 'codemirror';
 import { Download, FileCode2, Plus, Trash2, Upload } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
-import { useSimulatorStore } from '../../store/useSimulatorStore';
+import { type UiTheme, useSimulatorStore } from '../../store/useSimulatorStore';
+import { Tooltip } from '../common/Tooltip';
+
+const editorThemeCompartment = new Compartment();
+
+const paperLabLightEditorTheme = EditorView.theme(
+  {
+    '&': {
+      height: '100%',
+      fontSize: '13.5px',
+      backgroundColor: '#fcfbf8',
+      color: '#18202c',
+    },
+    '.cm-scroller': {
+      overflow: 'auto',
+      fontFamily: 'ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace',
+    },
+    '.cm-content': {
+      paddingBottom: '80px',
+      caretColor: '#2563eb',
+    },
+    '.cm-cursor, .cm-dropCursor': {
+      borderLeftColor: '#2563eb',
+    },
+    '.cm-gutters': {
+      backgroundColor: '#f3f1eb',
+      color: '#6d7582',
+      borderRight: '1px solid #dfd9cc',
+    },
+    '.cm-activeLineGutter': {
+      backgroundColor: '#e7e3d9',
+      color: '#18202c',
+    },
+    '.cm-activeLine': {
+      backgroundColor: 'rgba(37, 99, 235, 0.055)',
+    },
+    '&.cm-focused .cm-selectionBackground, .cm-selectionBackground, .cm-content ::selection': {
+      backgroundColor: 'rgba(37, 99, 235, 0.18)',
+    },
+  },
+  { dark: false }
+);
+
+const nightLabDarkEditorTheme = [
+  oneDark,
+  EditorView.theme({
+    '&': { height: '100%', fontSize: '13.5px' },
+    '.cm-scroller': {
+      overflow: 'auto',
+      fontFamily: 'ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace',
+    },
+    '.cm-gutters': { backgroundColor: '#0f172a', borderRight: '1px solid #1e293b' },
+    '.cm-content': { paddingBottom: '80px' },
+  }),
+];
+
+function getEditorThemeExtension(theme: UiTheme) {
+  return theme === 'light' ? paperLabLightEditorTheme : nightLabDarkEditorTheme;
+}
 
 const setHighlightLinesEffect = StateEffect.define<{
   activeLine: number | null;
@@ -132,6 +190,9 @@ export function PythonEditor() {
   const snapshot = useSimulatorStore((s) => s.snapshot);
   const status = useSimulatorStore((s) => s.status);
   const highlightedSource = useSimulatorStore((s) => s.highlightedSource);
+  const uiTheme = useSimulatorStore((s) => s.uiTheme);
+  const uiThemeRef = useRef<UiTheme>(uiTheme);
+  uiThemeRef.current = uiTheme;
 
   const editorHostRef = useRef<HTMLDivElement | null>(null);
   const viewRef = useRef<EditorView | null>(null);
@@ -153,19 +214,9 @@ export function PythonEditor() {
       extensions: [
         basicSetup,
         python(),
-        oneDark,
+        editorThemeCompartment.of(getEditorThemeExtension(uiThemeRef.current)),
         lineHighlightField,
         autocompletion({ override: [microbitCompletionSource] }),
-        EditorView.theme({
-          '&': { height: '100%', fontSize: '13.5px' },
-          '.cm-scroller': {
-            overflow: 'auto',
-            fontFamily:
-              'ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace',
-          },
-          '.cm-gutters': { backgroundColor: '#0f172a', borderRight: '1px solid #1e293b' },
-          '.cm-content': { paddingBottom: '80px' },
-        }),
         EditorView.updateListener.of((update) => {
           if (update.docChanged && !syncingRef.current) {
             updateFileContent(activeFileRef.current, update.state.doc.toString());
@@ -196,6 +247,20 @@ export function PythonEditor() {
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // Reconfigure CodeMirror theme dynamically when switching Paper Lab <-> Night Lab
+  useEffect(() => {
+    const ext = getEditorThemeExtension(uiTheme);
+    const view = viewRef.current;
+    if (view) {
+      view.dispatch({ effects: editorThemeCompartment.reconfigure(ext) });
+    }
+    // Re-apply theme on any cached per-tab EditorStates
+    for (const [key, cachedState] of fileStatesRef.current.entries()) {
+      const tr = cachedState.update({ effects: editorThemeCompartment.reconfigure(ext) });
+      fileStatesRef.current.set(key, tr.state);
+    }
+  }, [uiTheme]);
 
   // Switch cleanly to per-file EditorState (preserving independent Undo/Redo per tab)
   const prevFileNameRef = useRef(activeFileName);
@@ -428,15 +493,16 @@ export function PythonEditor() {
               </button>
             </div>
           ) : (
-            <button
-              type="button"
-              onClick={() => setAddingFile(true)}
-              title="Create a new Python module (.py) you can import in main.py"
-              className="flex items-center gap-1 rounded-md px-2 py-1 text-xs text-slate-400 hover:bg-slate-800 hover:text-sky-300"
-            >
-              <Plus className="h-3.5 w-3.5" />
-              <span>New Module</span>
-            </button>
+            <Tooltip label="Create a reusable Python module (.py) to import in main.py">
+              <button
+                type="button"
+                onClick={() => setAddingFile(true)}
+                className="flex items-center gap-1 rounded-md px-2 py-1 text-xs text-slate-400 hover:bg-slate-800 hover:text-sky-300"
+              >
+                <Plus className="h-3.5 w-3.5" />
+                <span>New Module</span>
+              </button>
+            </Tooltip>
           )}
         </div>
 
@@ -450,24 +516,26 @@ export function PythonEditor() {
             className="hidden"
             onChange={handleImportFiles}
           />
-          <button
-            type="button"
-            onClick={() => fileInputRef.current?.click()}
-            title="Import .py file(s) into project"
-            className="flex items-center gap-1 rounded px-2 py-1 text-xs text-slate-400 hover:bg-slate-800 hover:text-slate-100"
-          >
-            <Upload className="h-3.5 w-3.5" />
-            <span className="hidden sm:inline">Import</span>
-          </button>
-          <button
-            type="button"
-            onClick={handleDownloadActive}
-            title={`Download ${activeFile?.name ?? 'main.py'}`}
-            className="flex items-center gap-1 rounded px-2 py-1 text-xs text-slate-400 hover:bg-slate-800 hover:text-slate-100"
-          >
-            <Download className="h-3.5 w-3.5" />
-            <span className="hidden sm:inline">Export .py</span>
-          </button>
+          <Tooltip label="Import existing .py file(s) from your computer">
+            <button
+              type="button"
+              onClick={() => fileInputRef.current?.click()}
+              className="flex items-center gap-1 rounded px-2 py-1 text-xs text-slate-400 hover:bg-slate-800 hover:text-slate-100"
+            >
+              <Upload className="h-3.5 w-3.5" />
+              <span className="hidden sm:inline">Import</span>
+            </button>
+          </Tooltip>
+          <Tooltip label={`Download ${activeFile?.name ?? 'main.py'} as a .py file`}>
+            <button
+              type="button"
+              onClick={handleDownloadActive}
+              className="flex items-center gap-1 rounded px-2 py-1 text-xs text-slate-400 hover:bg-slate-800 hover:text-slate-100"
+            >
+              <Download className="h-3.5 w-3.5" />
+              <span className="hidden sm:inline">Export .py</span>
+            </button>
+          </Tooltip>
         </div>
       </div>
 

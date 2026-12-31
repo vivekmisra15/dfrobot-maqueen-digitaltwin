@@ -1,4 +1,4 @@
-import { BookOpen, Cpu, Eye, Play, Target, X } from 'lucide-react';
+import { BookOpen, Check, Cpu, Eye, Link2, Play, Target, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import {
   GUIDED_MISSIONS,
@@ -6,6 +6,7 @@ import {
   type StarterProject,
 } from '../../content/starterProjects';
 import { useSimulatorStore } from '../../store/useSimulatorStore';
+import { buildDeepLinkUrl } from '../../utils/urlDeepLink';
 
 const CATEGORY_TABS: Array<{ id: 'all' | MissionCategory; label: string }> = [
   { id: 'all', label: 'All (17)' },
@@ -16,13 +17,20 @@ const CATEGORY_TABS: Array<{ id: 'all' | MissionCategory; label: string }> = [
   { id: 'autonomous', label: 'Autonomous' },
 ];
 
-export function MissionsModal({ onClose }: { onClose: () => void }) {
+export function MissionsModal({
+  onClose,
+  onNotify,
+}: {
+  onClose: () => void;
+  onNotify?: (text: string, tone?: 'ok' | 'error') => void;
+}) {
   const loadStarterProject = useSimulatorStore((s) => s.loadStarterProject);
   const projectName = useSimulatorStore((s) => s.projectName);
   const [cat, setCat] = useState<'all' | MissionCategory>('all');
   const [selected, setSelected] = useState<StarterProject>(
     () => GUIDED_MISSIONS.find((m) => m.title === projectName) ?? GUIDED_MISSIONS[0]
   );
+  const [copiedMissionId, setCopiedMissionId] = useState<string | null>(null);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -40,9 +48,28 @@ export function MissionsModal({ onClose }: { onClose: () => void }) {
     onClose();
   };
 
+  const handleCopyLink = async (mission: StarterProject) => {
+    const url = buildDeepLinkUrl(window.location.href, {
+      missionNumber: mission.number,
+      compact: true,
+    });
+    try {
+      await navigator.clipboard.writeText(url);
+      setCopiedMissionId(mission.id);
+      setTimeout(() => setCopiedMissionId((prev) => (prev === mission.id ? null : prev)), 1800);
+      onNotify?.(`Copied Mission ${mission.number} QR/share link: ${url}`, 'ok');
+    } catch {
+      onNotify?.(`Deep link: ${url}`, 'ok');
+    }
+  };
+
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/80 p-4 backdrop-blur-sm"
+      role="dialog"
+      aria-modal="true"
+      aria-label="Guided MicroPython Missions"
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 backdrop-blur-xs"
+      style={{ backgroundColor: 'var(--modal-backdrop)' }}
       onClick={onClose}
     >
       <div
@@ -176,22 +203,43 @@ export function MissionsModal({ onClose }: { onClose: () => void }) {
               </div>
             </div>
 
-            <div className="mt-4 flex items-center justify-end gap-2 border-t border-slate-800 pt-3">
+            <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-slate-800 pt-3">
               <button
                 type="button"
-                onClick={() => handleLoad(selected, false)}
-                className="rounded-md border border-slate-700 bg-slate-800 px-3 py-1.5 text-xs font-semibold text-slate-200 hover:bg-slate-700"
+                onClick={() => void handleCopyLink(selected)}
+                title="Copy compact shareable / QR code link for this mission (?m=...)"
+                className="flex items-center gap-1.5 rounded-md border border-slate-700 bg-slate-900 px-2.5 py-1.5 text-xs font-medium text-sky-300 transition hover:border-sky-500/50 hover:bg-slate-800"
               >
-                Load Code
+                {copiedMissionId === selected.id ? (
+                  <>
+                    <Check className="h-3.5 w-3.5 text-emerald-400" />
+                    Copied Link
+                  </>
+                ) : (
+                  <>
+                    <Link2 className="h-3.5 w-3.5" />
+                    Copy QR Link (?m={selected.number})
+                  </>
+                )}
               </button>
-              <button
-                type="button"
-                onClick={() => handleLoad(selected, true)}
-                className="flex items-center gap-1.5 rounded-md bg-emerald-500 px-3.5 py-1.5 text-xs font-semibold text-slate-950 hover:bg-emerald-400"
-              >
-                <Play className="h-3.5 w-3.5" />
-                Load &amp; Run Mission
-              </button>
+
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => handleLoad(selected, false)}
+                  className="rounded-md border border-slate-700 bg-slate-800 px-3 py-1.5 text-xs font-semibold text-slate-200 hover:bg-slate-700"
+                >
+                  Load Code
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleLoad(selected, true)}
+                  className="btn-on-solid flex items-center gap-1.5 rounded-md bg-emerald-500 px-3.5 py-1.5 text-xs font-semibold text-white hover:opacity-90"
+                >
+                  <Play className="h-3.5 w-3.5" />
+                  Load &amp; Run Mission
+                </button>
+              </div>
             </div>
           </div>
         </div>

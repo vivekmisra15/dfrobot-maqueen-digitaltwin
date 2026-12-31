@@ -26,6 +26,7 @@ import type { ArenaSnapshot, MaqueenSnapshot } from '../../sim/runtime/RuntimePr
 import { ARENA_PRESETS, sanitizeSceneDefinition } from '../../sim/world/presets';
 import { WorldScene, type WorldObstacle } from '../../sim/world/WorldScene';
 import { type ArenaTool, useSimulatorStore } from '../../store/useSimulatorStore';
+import { Tooltip } from '../common/Tooltip';
 
 interface CanvasTransform {
   offsetX: number;
@@ -421,6 +422,7 @@ export function ArenaViewport() {
   const sensorSourceMode = useSimulatorStore((s) => s.sensorSourceMode);
   const showTrail = useSimulatorStore((s) => s.showTrail);
   const hardwareConfig = useSimulatorStore((s) => s.hardwareConfig);
+  const uiTheme = useSimulatorStore((s) => s.uiTheme);
 
   const setArenaId = useSimulatorStore((s) => s.setArenaId);
   const setPhysicsMode = useSimulatorStore((s) => s.setPhysicsMode);
@@ -451,6 +453,7 @@ export function ArenaViewport() {
   const dragRef = useRef<DragSession | null>(null);
 
   const [hoverWorld, setHoverWorld] = useState<{ x: number; y: number } | null>(null);
+  const [showBuilder, setShowBuilder] = useState(false);
   const [savingCourse, setSavingCourse] = useState(false);
   const [courseNameDraft, setCourseNameDraft] = useState('');
   const [courseToast, setCourseToast] = useState<string | null>(null);
@@ -744,7 +747,8 @@ export function ArenaViewport() {
       ctx.save();
       ctx.scale(dpr, dpr);
 
-      ctx.fillStyle = '#020617';
+      const isLight = uiTheme === 'light';
+      ctx.fillStyle = isLight ? '#ebe7dd' : '#020617';
       ctx.fillRect(0, 0, rect.width, rect.height);
 
       const pad = 14;
@@ -756,6 +760,16 @@ export function ArenaViewport() {
       const offsetX = (rect.width - drawW) / 2;
       const offsetY = (rect.height - drawH) / 2;
       transformRef.current = { offsetX, offsetY, scale };
+
+      if (isLight) {
+        ctx.save();
+        ctx.shadowColor = 'rgba(20, 28, 39, 0.14)';
+        ctx.shadowBlur = 18;
+        ctx.shadowOffsetY = 4;
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(offsetX, offsetY, drawW, drawH);
+        ctx.restore();
+      }
 
       ctx.save();
       ctx.translate(offsetX, offsetY);
@@ -1014,6 +1028,7 @@ export function ArenaViewport() {
     arenaTool,
     brushWidthMm,
     hoverWorld,
+    uiTheme,
   ]);
 
   const showToast = (msg: string) => {
@@ -1077,279 +1092,319 @@ export function ArenaViewport() {
 
   return (
     <div className="flex h-full min-h-0 flex-col bg-slate-950">
-      {/* Row 1: Arena Course Selector, Physics Mode & Sensor Source */}
-      <div className="flex flex-wrap items-center justify-between gap-1.5 border-b border-slate-800 bg-slate-900/85 px-2.5 py-1.5 text-xs">
-        <div className="flex flex-wrap items-center gap-1.5">
+      {/* Row 1: Calm Single-Line Arena Header (Course, Physics, Reset Pose & Edit Arena toggle) */}
+      <div className="flex flex-wrap items-center justify-between gap-1 border-b border-slate-800 bg-slate-900 px-2 py-1.5 text-xs">
+        <div className="flex flex-wrap items-center gap-1">
           <div className="flex items-center gap-1">
-            <MapPin className="h-3.5 w-3.5 text-sky-400" />
-            <select
-              value={arenaId}
-              onChange={(e) => setArenaId(e.target.value)}
-              aria-label="Select 2D Arena course"
-              className="max-w-[215px] rounded border border-slate-700 bg-slate-950 px-2 py-1 text-xs font-medium text-slate-200 outline-none focus:border-sky-500"
-            >
-              <optgroup label="Built-in Courses (6)">
-                {ARENA_PRESETS.map((p) => (
-                  <option key={p.id} value={p.id}>
-                    {p.name}
-                  </option>
-                ))}
-              </optgroup>
-              {savedArenas.length > 0 && (
-                <optgroup label="Saved Custom Courses">
-                  {savedArenas.map((a) => (
-                    <option key={a.id} value={a.id}>
-                      ★ {a.name}
+            <MapPin className="h-3.5 w-3.5 shrink-0 text-sky-400" />
+            <Tooltip label="Switch among 6 ready-made courses or your saved custom tracks">
+              <select
+                value={arenaId}
+                onChange={(e) => setArenaId(e.target.value)}
+                aria-label="Select 2D Arena course"
+                className="max-w-[146px] rounded border border-slate-700 bg-slate-950 px-1.5 py-1 text-[11px] font-medium text-slate-200 outline-none focus:border-sky-500"
+              >
+                <optgroup label="Built-in Courses (6)">
+                  {ARENA_PRESETS.map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.name}
                     </option>
                   ))}
                 </optgroup>
-              )}
-            </select>
+                {savedArenas.length > 0 && (
+                  <optgroup label="Saved Custom Courses">
+                    {savedArenas.map((a) => (
+                      <option key={a.id} value={a.id}>
+                        ★ {a.name}
+                      </option>
+                    ))}
+                  </optgroup>
+                )}
+              </select>
+            </Tooltip>
             {isCustomSavedActive && (
-              <button
-                type="button"
-                onClick={() => void deleteSavedArena(arenaId)}
-                title="Delete this saved custom course"
-                className="rounded border border-slate-700 bg-slate-900 p-1 text-slate-400 hover:border-rose-500/50 hover:text-rose-400"
-              >
-                <Trash2 className="h-3 w-3" />
-              </button>
+              <Tooltip label="Delete this saved custom course">
+                <button
+                  type="button"
+                  onClick={() => void deleteSavedArena(arenaId)}
+                  className="rounded border border-slate-700 bg-slate-900 p-1 text-slate-400 hover:border-rose-500/50 hover:text-rose-400"
+                >
+                  <Trash2 className="h-3 w-3" />
+                </button>
+              </Tooltip>
             )}
           </div>
 
           {/* 1-Click Ideal vs Realistic Maqueen Physics Toggle */}
-          <div
-            className="flex items-center rounded-md border border-slate-700 bg-slate-950 p-0.5 text-[11px]"
-            title="Ideal: zero drift & instant motor response. Realistic: PWM 32 deadzone, 65 ms inertia lag, 4.2V battery & L/R motor mismatch."
-          >
-            <button
-              type="button"
-              onClick={() => setPhysicsMode('ideal')}
-              className={`flex items-center gap-1 rounded px-2 py-0.5 font-semibold transition ${
-                physicsMode === 'ideal'
-                  ? 'bg-sky-600 text-white'
-                  : 'text-slate-400 hover:text-slate-200'
-              }`}
-            >
-              <Sparkles className="h-3 w-3" />
-              Ideal
-            </button>
-            <button
-              type="button"
-              onClick={() => setPhysicsMode('realistic')}
-              className={`flex items-center gap-1 rounded px-2 py-0.5 font-semibold transition ${
-                physicsMode === 'realistic'
-                  ? 'bg-amber-500 text-slate-950'
-                  : 'text-slate-400 hover:text-slate-200'
-              }`}
-            >
-              <Wrench className="h-3 w-3" />
-              Realistic
-            </button>
-          </div>
-
-          {/* Live Arena vs Manual Bench Sensor Source Toggle */}
-          <div
-            className="flex items-center rounded-md border border-slate-700 bg-slate-950 p-0.5 text-[11px]"
-            title="Live Arena: sensors sample the real 2D floor & obstacles. Manual Bench: use right-panel toggles/sliders."
-          >
-            <button
-              type="button"
-              onClick={() => setSensorSourceMode('live_arena')}
-              className={`rounded px-2 py-0.5 font-medium transition ${
-                sensorSourceMode === 'live_arena'
-                  ? 'bg-emerald-600 text-white'
-                  : 'text-slate-400 hover:text-slate-200'
-              }`}
-            >
-              Live Arena
-            </button>
-            <button
-              type="button"
-              onClick={() => setSensorSourceMode('manual_bench')}
-              className={`rounded px-2 py-0.5 font-medium transition ${
-                sensorSourceMode === 'manual_bench'
-                  ? 'bg-violet-600 text-white'
-                  : 'text-slate-400 hover:text-slate-200'
-              }`}
-            >
-              Manual Bench
-            </button>
-          </div>
+          <Tooltip label="Ideal: crisp zero-drift physics. Realistic: motor deadzone (PWM 32), 65 ms lag, 4.2V & L/R drift.">
+            <div className="flex items-center rounded-md border border-slate-700 bg-slate-950 p-0.5 text-[11px]">
+              <button
+                type="button"
+                onClick={() => setPhysicsMode('ideal')}
+                className={`flex items-center gap-1 rounded px-2 py-0.5 font-semibold transition ${
+                  physicsMode === 'ideal'
+                    ? 'btn-on-solid bg-sky-600 text-white'
+                    : 'text-slate-400 hover:text-slate-200'
+                }`}
+              >
+                <Sparkles className="h-3 w-3" />
+                Ideal
+              </button>
+              <button
+                type="button"
+                onClick={() => setPhysicsMode('realistic')}
+                className={`flex items-center gap-1 rounded px-2 py-0.5 font-semibold transition ${
+                  physicsMode === 'realistic'
+                    ? 'btn-on-solid bg-amber-500 text-white'
+                    : 'text-slate-400 hover:text-slate-200'
+                }`}
+              >
+                <Wrench className="h-3 w-3" />
+                Realistic
+              </button>
+            </div>
+          </Tooltip>
         </div>
 
         <div className="flex items-center gap-1">
-          <button
-            type="button"
-            onClick={toggleShowTrail}
-            title="Show or hide robot path trail"
-            className={`flex items-center gap-1 rounded border px-2 py-1 text-[11px] font-medium transition ${
-              showTrail
-                ? 'border-sky-500/40 bg-sky-500/15 text-sky-300'
-                : 'border-slate-700 bg-slate-900 text-slate-400'
-            }`}
-          >
-            <Route className="h-3 w-3" />
-            Trail
-          </button>
-
-          <button
-            type="button"
-            onClick={resetRobotPose}
-            title="Move robot back to starting position & clear trail (works live mid-run!)"
-            className="flex items-center gap-1 rounded border border-slate-700 bg-slate-800 px-2 py-1 text-[11px] font-medium text-slate-200 hover:bg-slate-700"
-          >
-            <RotateCcw className="h-3 w-3" />
-            Start Pose
-          </button>
-        </div>
-      </div>
-
-      {/* Row 2: Interactive Environment Builder Strip */}
-      <div className="flex flex-wrap items-center justify-between gap-1.5 border-b border-slate-800/80 bg-slate-950/90 px-2.5 py-1 text-[11px]">
-        <div className="flex flex-wrap items-center gap-1">
-          {TOOL_BUTTONS.map(({ id, label, title, icon: Icon }) => (
+          <Tooltip label="Show or hide the robot's driving path trail">
             <button
-              key={id}
               type="button"
-              onClick={() => setArenaTool(id)}
-              title={title}
-              className={`flex items-center gap-1 rounded px-2 py-1 font-medium transition ${
-                arenaTool === id
-                  ? 'bg-sky-600 text-white ring-1 ring-sky-400/50'
-                  : 'bg-slate-900 text-slate-300 hover:bg-slate-800 hover:text-white'
+              onClick={toggleShowTrail}
+              className={`flex items-center gap-1 rounded border px-2 py-1 text-[11px] font-medium transition ${
+                showTrail
+                  ? 'border-sky-500/40 bg-sky-500/15 text-sky-300'
+                  : 'border-slate-700 bg-slate-950 text-slate-400 hover:text-slate-200'
               }`}
             >
-              <Icon className="h-3 w-3" />
-              <span>{label}</span>
+              <Route className="h-3 w-3" />
+              Trail
             </button>
-          ))}
+          </Tooltip>
 
-          {(arenaTool === 'paint_black' || arenaTool === 'paint_white') && (
-            <select
-              value={brushWidthMm}
-              onChange={(e) => setBrushWidthMm(Number(e.target.value))}
-              aria-label="Tape brush width"
-              title="Line width in mm"
-              className="rounded border border-slate-700 bg-slate-900 px-1.5 py-1 font-mono text-[10px] text-sky-300 outline-none"
-            >
-              <option value={16}>16 mm</option>
-              <option value={22}>22 mm</option>
-              <option value={34}>34 mm</option>
-              <option value={48}>48 mm</option>
-            </select>
-          )}
-
-          {selectedObstacleIndex !== null && (
+          <Tooltip label="Snap the robot back to its green starting marker (works live mid-run)">
             <button
               type="button"
-              onClick={() => deleteArenaObstacle(selectedObstacleIndex)}
-              title="Delete selected obstacle (Del)"
-              className="flex items-center gap-1 rounded bg-rose-600/20 px-2 py-1 font-medium text-rose-300 ring-1 ring-rose-500/40 hover:bg-rose-600/35"
+              onClick={resetRobotPose}
+              className="flex items-center gap-1 rounded border border-slate-700 bg-slate-950 px-1.5 py-1 text-[11px] font-medium text-slate-200 hover:bg-slate-800"
             >
-              <Trash2 className="h-3 w-3" />
-              Delete
+              <RotateCcw className="h-3 w-3" />
+              Start
             </button>
-          )}
-        </div>
+          </Tooltip>
 
-        <div className="flex flex-wrap items-center gap-1">
-          <button
-            type="button"
-            onClick={undoArenaEdit}
-            disabled={arenaUndoCount === 0}
-            title="Undo last arena edit"
-            className="flex items-center gap-1 rounded border border-slate-800 bg-slate-900 px-1.5 py-1 text-slate-300 hover:bg-slate-800 disabled:opacity-35"
+          <Tooltip
+            label={
+              showBuilder
+                ? 'Hide Arena Builder tools for a cleaner view'
+                : 'Open Arena Builder to paint black tape, drag/drop obstacles, or switch sensor mode'
+            }
           >
-            <Undo2 className="h-3 w-3" />
-          </button>
-
-          <button
-            type="button"
-            onClick={clearArenaFloor}
-            title="Erase all black tape from the floor"
-            className="rounded border border-slate-800 bg-slate-900 px-2 py-1 text-slate-300 hover:bg-slate-800"
-          >
-            Clear Tape
-          </button>
-
-          <button
-            type="button"
-            onClick={resetCurrentArena}
-            title="Restore course to its original obstacles and floor"
-            className="rounded border border-slate-800 bg-slate-900 px-2 py-1 text-slate-300 hover:bg-slate-800"
-          >
-            Reset Course
-          </button>
-
-          {savingCourse ? (
-            <div className="flex items-center gap-1">
-              <input
-                type="text"
-                autoFocus
-                value={courseNameDraft}
-                onChange={(e) => setCourseNameDraft(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter') void handleSaveCustomCourse();
-                  if (e.key === 'Escape') setSavingCourse(false);
-                }}
-                placeholder="Course name..."
-                className="w-36 rounded border border-sky-500/60 bg-slate-900 px-1.5 py-0.5 text-[11px] text-slate-100 outline-none"
-              />
-              <button
-                type="button"
-                onClick={() => void handleSaveCustomCourse()}
-                className="rounded bg-emerald-600 px-2 py-0.5 font-semibold text-white hover:bg-emerald-500"
-              >
-                Save
-              </button>
-            </div>
-          ) : (
             <button
               type="button"
               onClick={() => {
-                setCourseNameDraft(arenaScene.name.replace(/^\d+\.\s*/, ''));
-                setSavingCourse(true);
+                setShowBuilder((open) => {
+                  const next = !open;
+                  if (!next) setArenaTool('select');
+                  return next;
+                });
               }}
-              title="Save this custom track/arena locally in your browser"
-              className="flex items-center gap-1 rounded border border-slate-700 bg-slate-800 px-2 py-1 text-slate-200 hover:bg-slate-700"
+              aria-expanded={showBuilder}
+              className={`flex items-center gap-1 rounded border px-2 py-1 text-[11px] font-semibold transition ${
+                showBuilder
+                  ? 'btn-on-solid border-sky-600 bg-sky-600 text-white'
+                  : 'border-slate-700 bg-slate-950 text-slate-200 hover:bg-slate-800'
+              }`}
             >
-              <Save className="h-3 w-3 text-emerald-400" />
-              Save
+              <Paintbrush className="h-3 w-3" />
+              Edit Arena
             </button>
-          )}
-
-          <input
-            ref={importInputRef}
-            type="file"
-            accept=".json"
-            className="hidden"
-            onChange={handleImportCourseJson}
-          />
-          <button
-            type="button"
-            onClick={() => importInputRef.current?.click()}
-            title="Import custom course JSON"
-            className="rounded border border-slate-800 bg-slate-900 p-1 text-slate-300 hover:bg-slate-800"
-          >
-            <Upload className="h-3 w-3" />
-          </button>
-          <button
-            type="button"
-            onClick={handleExportCourseJson}
-            title="Download current course as JSON"
-            className="rounded border border-slate-800 bg-slate-900 p-1 text-slate-300 hover:bg-slate-800"
-          >
-            <Download className="h-3 w-3" />
-          </button>
-
-          {courseToast && (
-            <span className="rounded bg-emerald-500/20 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-300">
-              {courseToast}
-            </span>
-          )}
+          </Tooltip>
         </div>
       </div>
+
+      {/* Row 2 (Expandable on demand): Interactive Environment Builder & Sensor Source Strip */}
+      {showBuilder && (
+        <div className="flex flex-wrap items-center justify-between gap-1.5 border-b border-dashed border-slate-700 bg-slate-950 px-2.5 py-1.5 text-[11px]">
+          <div className="flex flex-wrap items-center gap-1">
+            {TOOL_BUTTONS.map(({ id, label, title, icon: Icon }) => (
+              <Tooltip key={id} label={title}>
+                <button
+                  type="button"
+                  onClick={() => setArenaTool(id)}
+                  className={`flex items-center gap-1 rounded px-2 py-1 font-medium transition ${
+                    arenaTool === id
+                      ? 'btn-on-solid bg-sky-600 text-white'
+                      : 'border border-slate-800 bg-slate-900 text-slate-300 hover:bg-slate-800'
+                  }`}
+                >
+                  <Icon className="h-3 w-3" />
+                  <span>{label}</span>
+                </button>
+              </Tooltip>
+            ))}
+
+            {(arenaTool === 'paint_black' || arenaTool === 'paint_white') && (
+              <select
+                value={brushWidthMm}
+                onChange={(e) => setBrushWidthMm(Number(e.target.value))}
+                aria-label="Tape brush width"
+                title="Line width in mm"
+                className="rounded border border-slate-700 bg-slate-900 px-1.5 py-1 font-mono text-[10px] text-sky-300 outline-none"
+              >
+                <option value={16}>16 mm</option>
+                <option value={22}>22 mm</option>
+                <option value={34}>34 mm</option>
+                <option value={48}>48 mm</option>
+              </select>
+            )}
+
+            {selectedObstacleIndex !== null && (
+              <Tooltip label="Delete selected obstacle (Delete key)">
+                <button
+                  type="button"
+                  onClick={() => deleteArenaObstacle(selectedObstacleIndex)}
+                  className="flex items-center gap-1 rounded bg-rose-600/15 px-2 py-1 font-medium text-rose-300 ring-1 ring-rose-500/40 hover:bg-rose-600/25"
+                >
+                  <Trash2 className="h-3 w-3" />
+                  Delete
+                </button>
+              </Tooltip>
+            )}
+          </div>
+
+          <div className="flex flex-wrap items-center gap-1">
+            {/* Live Arena vs Manual Bench Sensor Source Toggle */}
+            <Tooltip label="Live Arena: sensors sample the 2D floor & obstacles. Manual Bench: use right-panel sliders.">
+              <div className="flex items-center rounded-md border border-slate-700 bg-slate-900 p-0.5 text-[10px]">
+                <button
+                  type="button"
+                  onClick={() => setSensorSourceMode('live_arena')}
+                  className={`rounded px-1.5 py-0.5 font-medium transition ${
+                    sensorSourceMode === 'live_arena'
+                      ? 'btn-on-solid bg-emerald-600 text-white'
+                      : 'text-slate-400 hover:text-slate-200'
+                  }`}
+                >
+                  Live Sensors
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setSensorSourceMode('manual_bench')}
+                  className={`rounded px-1.5 py-0.5 font-medium transition ${
+                    sensorSourceMode === 'manual_bench'
+                      ? 'btn-on-solid bg-violet-600 text-white'
+                      : 'text-slate-400 hover:text-slate-200'
+                  }`}
+                >
+                  Manual Bench
+                </button>
+              </div>
+            </Tooltip>
+
+            <Tooltip label="Undo last arena edit">
+              <button
+                type="button"
+                onClick={undoArenaEdit}
+                disabled={arenaUndoCount === 0}
+                className="flex items-center gap-1 rounded border border-slate-700 bg-slate-900 px-1.5 py-1 text-slate-300 hover:bg-slate-800 disabled:opacity-35"
+              >
+                <Undo2 className="h-3 w-3" />
+              </button>
+            </Tooltip>
+
+            <Tooltip label="Erase all painted black tape from the floor">
+              <button
+                type="button"
+                onClick={clearArenaFloor}
+                className="rounded border border-slate-700 bg-slate-900 px-2 py-1 text-slate-300 hover:bg-slate-800"
+              >
+                Clear Tape
+              </button>
+            </Tooltip>
+
+            <Tooltip label="Restore this course to its default obstacles and floor">
+              <button
+                type="button"
+                onClick={resetCurrentArena}
+                className="rounded border border-slate-700 bg-slate-900 px-2 py-1 text-slate-300 hover:bg-slate-800"
+              >
+                Reset Course
+              </button>
+            </Tooltip>
+
+            {savingCourse ? (
+              <div className="flex items-center gap-1">
+                <input
+                  type="text"
+                  autoFocus
+                  value={courseNameDraft}
+                  onChange={(e) => setCourseNameDraft(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') void handleSaveCustomCourse();
+                    if (e.key === 'Escape') setSavingCourse(false);
+                  }}
+                  placeholder="Course name..."
+                  className="w-36 rounded border border-sky-500/60 bg-slate-900 px-1.5 py-0.5 text-[11px] text-slate-100 outline-none"
+                />
+                <button
+                  type="button"
+                  onClick={() => void handleSaveCustomCourse()}
+                  className="btn-on-solid rounded bg-emerald-600 px-2 py-0.5 font-semibold text-white hover:opacity-90"
+                >
+                  Save
+                </button>
+              </div>
+            ) : (
+              <Tooltip label="Save this custom track/arena locally in your browser">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setCourseNameDraft(arenaScene.name.replace(/^\d+\.\s*/, ''));
+                    setSavingCourse(true);
+                  }}
+                  className="flex items-center gap-1 rounded border border-slate-700 bg-slate-900 px-2 py-1 text-slate-200 hover:bg-slate-800"
+                >
+                  <Save className="h-3 w-3 text-emerald-400" />
+                  Save
+                </button>
+              </Tooltip>
+            )}
+
+            <input
+              ref={importInputRef}
+              type="file"
+              accept=".json"
+              className="hidden"
+              onChange={handleImportCourseJson}
+            />
+            <Tooltip label="Import a custom course (.arena.json)">
+              <button
+                type="button"
+                onClick={() => importInputRef.current?.click()}
+                className="rounded border border-slate-700 bg-slate-900 p-1 text-slate-300 hover:bg-slate-800"
+              >
+                <Upload className="h-3 w-3" />
+              </button>
+            </Tooltip>
+            <Tooltip label="Download current course as .arena.json">
+              <button
+                type="button"
+                onClick={handleExportCourseJson}
+                className="rounded border border-slate-700 bg-slate-900 p-1 text-slate-300 hover:bg-slate-800"
+              >
+                <Download className="h-3 w-3" />
+              </button>
+            </Tooltip>
+
+            {courseToast && (
+              <span className="rounded bg-emerald-500/15 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-300">
+                {courseToast}
+              </span>
+            )}
+          </div>
+        </div>
+      )}
 
       {/* Main Interactive Canvas Stage */}
       <div ref={containerRef} className="relative min-h-[260px] flex-1 overflow-hidden">

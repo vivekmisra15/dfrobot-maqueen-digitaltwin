@@ -1,9 +1,19 @@
 <!doctype html>
-<html lang="en" class="dark">
+<html lang="en" data-theme="light">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Maqueen Lite Digital Twin — BBC micro:bit V2 MicroPython Simulator</title>
+    <script>
+      (function () {
+        try {
+          var saved = window.localStorage.getItem('maqueen_sim_theme_v1');
+          document.documentElement.dataset.theme = saved === 'dark' ? 'dark' : 'light';
+        } catch (e) {
+          document.documentElement.dataset.theme = 'light';
+        }
+      })();
+    </script>
     <script src="./coi-serviceworker.js"></script>
   </head>
   <body class="bg-slate-950 text-slate-100 antialiased selection:bg-sky-500/30">

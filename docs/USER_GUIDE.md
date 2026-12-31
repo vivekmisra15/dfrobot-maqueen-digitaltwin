@@ -1,8 +1,8 @@
-# User Guide — DFRobot Maqueen Lite Digital Twin *(v1.0)*
+# User Guide — DFRobot Maqueen Lite Digital Twin *(v1.1)*
 
-> **Status:** Complete **v1.0 Release** (Covers **Phases 1–5**: BBC micro:bit V2, Maqueen Lite 4.2 Virtual Electronics, 2D Physics Arena, Interactive Environment Builder, Single-Step Debugger, Telemetry Charts, 17 Guided Missions, Compatibility Matrix & `.hex` Hardware Export).  
+> **Status:** **v1.1 Release** (Adds **Paper Lab Light Default & Night Lab Dark Theme**, **Minimal 2-Choice Welcome Splash**, **Unified `Learn ▾` & `Project ▾` Menus**, **Interactive Hardware & MicroPython 101 Explorer**, **Tour 101 & User-Triggered Workbench 102 Power-Tools Tour**, **Calm Collapsible Workspace (`Edit Arena`, Hardware & Console toggles)**, **Hover Tooltips**, and **Permanent Book/QR Deep-Link URLs** with automatic draft backup).  
 > **Audience:** Students, parents, and educators using the simulator for hands-on MicroPython robotics experiments.  
-> **Last updated:** 2026-12-30
+> **Last updated:** 2026-12-31
 
 ---
 
@@ -30,11 +30,17 @@ The workbench is organized into a **3-pane desktop layout** underneath a single 
   - **`Reset`:** Resets virtual time, robot pose, LEDs, motors, and sensor test values to defaults without erasing your code or hardware configuration.
 - **Speed Selector (`0.25×`, `0.5×`, `1×`, `2×`, `4×`):** Slow down fast maneuvers to study sensor decisions, or fast-forward long tracks.
 - **Virtual Clock (`00:00.000`) & Status Pill (`Ready` / `Running` / `Paused` / `Stopped` / `Error`):** Shows exact simulated time synchronized with `sleep()` and `running_time()`.
-- **`Missions`:** Opens the **Guided MicroPython Missions** catalog (`17` runnable missions organized by category) with each mission's Goal, Hardware Used, Expected Behavior, and What to Observe, plus 1-click **Load Code** or **Load & Run**.
-- **`Save` & `Saved (N)`:** Save your current multi-file project locally in the browser and reopen it anytime.
-- **`.hex` Export (BBC micro:bit V2):** Generates a real, ready-to-flash BBC micro:bit V2 MicroPython `.hex` file right in your browser, automatically bundling `main.py`, all custom student `.py` modules, and built-in `maqueen.py` (when imported) — drag & drop straight onto your physical `MICROBIT` USB drive!
-- **Shield Icon (`Compat`):** Opens the in-app **Hardware & MicroPython API Compatibility Matrix** plus documented simulation limits.
-- **Speaker Mute Toggle (far right):** Mutes or unmutes synthesized sound from both the micro:bit V2 speaker and Maqueen `P0` buzzer.
+- **`Missions`:** Opens the **Guided MicroPython Missions** catalog (`17` runnable missions organized by category) with each mission's Goal, Hardware Used, Expected Behavior, What to Observe, a **Copy QR Link (`?m=...`)** button, plus 1-click **Load Code** or **Load & Run**.
+- **`Learn ▾` Menu (Always Accessible for New & Returning Users):**
+  - **Hardware & MicroPython 101 Explorer:** Interactive clickable diagrams of **BBC micro:bit V2 ("The Brain")** and **DFRobot Maqueen Lite 4.2 ("The Body")** + **MicroPython Quick Reference** cheat sheet — click any component for a plain-English explanation and 1-click **"Try in Simulator"** live snippet.
+  - **Guided Tour 101 (6 Steps):** Quick 60-second spotlight overview of the main panes.
+  - **Workbench 102: Power Tools Tour (User-Triggered Only):** Optional 5-step deep dive into multi-file modules, Single-Step debugging, `Charts`/`Pins`/`I2C`/`Events`, live `Edit Arena` tools, `IR & Config`, `V2 Sensors`, and `.hex` flashing.
+  - **Watch 5-Second Live Preview:** Runs a quick visual showcase driving Maqueen, glowing RGB LEDs, and sweeping Servo `S1`.
+  - **Reopen Welcome Splash Screen:** Reopens the clean 2-choice startup screen anytime.
+- **`Project ▾` Menu:** Consolidates **Save Project Locally**, **Export `.hex` for Real micro:bit V2** (offline bundling `main.py`, custom `.py` modules, and built-in `maqueen.py`), **Hardware & API Compatibility Matrix**, and your **Saved Projects (`N`)** list.
+- **Hardware Panel Toggle (Sidebar Icon):** Hides or shows the right Hardware Dashboard for an ultra-calm 2-pane Code + Arena view whenever you want extra room.
+- **Theme Switcher (`☾` / `☀`):** Switch anytime between **`Paper Lab` (Light, default)** — a calm warm-linen architectural desk theme — and **`Night Lab` (Dark)**, remembered in your browser.
+- **Speaker Mute Toggle (far right):** Mutes or unmutes synthesized sound from both the micro:bit V2 speaker and Maqueen `P0` buzzer. *(Hover over any button in the app for a quick plain-English description!)*
 
 ### B. Left Pane — Multi-File Python Editor & Live Inspector Drawer
 - **Code Editor (Top):**
@@ -60,9 +66,9 @@ Watch your Maqueen Lite drive on a true-scale **120 cm × 80 cm** tabletop arena
     5. `Corridor Maze` (with bottom-right matte-black goal ring!)
     6. `Multi-Object Navigation Course`
   - **`Ideal` ↔ `Realistic` Physics Toggle (Works Live Mid-Run!):** Switch anytime between crisp Ideal physics and Realistic Maqueen physics (`PWM < 32` deadzone, `65 ms` lag, `4.2 V`, slight L/R drift, deterministic ultrasonic noise).
-  - **`Live Arena` ↔ `Manual Bench` Sensor Toggle:** Defaults to **`Live Arena`** (real 2D floor & obstacles); switch to **`Manual Bench`** anytime to test with right-panel manual sliders/toggles.
-  - **`Trail`** & **`Start Pose`**: Toggle the blue trajectory path, or snap the robot back to its starting marker (works live mid-run!).
-- **Row 2 — Interactive Environment Builder Strip *(Phase 4)*:**
+  - **`Trail`**, **`Start`**, & **`Edit Arena`:** Toggle the blue trajectory path, snap the robot back to its starting marker (works live mid-run!), or click **`Edit Arena`** to expand the interactive track builder strip on demand (kept collapsed by default for a calm workspace!).
+- **Row 2 (Expandable via `Edit Arena`) — Interactive Environment Builder & Sensor Source Strip *(Phase 4 & v1.1)*:**
+  - **`Live Sensors` ↔ `Manual Bench` Toggle:** Switch between real 2D floor/obstacle sampling and right-panel manual bench overrides.
   - **`Move`:** Click any obstacle to select it (sky-blue highlight + resize handle), drag to move it **even while the robot is driving**, drag the corner/edge handle to resize it, or press `Delete`/`Backspace` (or click **`Delete`**) to remove it.
   - **`Tape` & `Erase`:** Paint matte-black line-following tape (`16 / 22 / 34 / 48 mm` widths) or erase back to white directly on the floor — `P13`/`P14` sensors detect new tape within 2 ms!
   - **`+ Block` & `+ Pillar`:** Click anywhere on the arena to drop rectangular walls/blocks or circular pillars (even live mid-run!).
@@ -216,3 +222,21 @@ Both approaches control the **exact same virtual hardware** and transfer cleanly
    - If you wrote raw `microbit`-only code (`i2c.write(0x10, ...)`), only your project files are bundled.
    - If you created your own custom `maqueen.py` or helper modules (e.g., `my_effects.py`), all of them are packed cleanly into the micro:bit flash filesystem.
 3. Connect your BBC micro:bit V2 via USB so it appears as the **`MICROBIT`** drive, and drag-and-drop the downloaded `.hex` file onto it. Once the yellow LED stops blinking, plug the micro:bit V2 into your DFRobot Maqueen Lite 4.2 and switch power ON!
+
+---
+
+## 5. Shareable & Book QR-Code Deep-Link URLs *(v1.1)*
+
+You can link directly to any mission, arena, physics mode, Hardware 101 section, or the Interactive Tour using permanent query parameters — ideal for classroom handouts and printed book QR codes:
+
+| Parameter | Examples | What It Does |
+|---|---|---|
+| `?m=<number>` or `?mission=<slug>` | `?m=9` or `?mission=black-line-follower` | Loads that mission and its recommended arena (compact `?m=9` produces clean, low-density QR codes!). |
+| `&a=<id>` or `&arena=<id>` | `&a=curved-line-track`, `&arena=maze` | Overrides the active arena preset (`open-practice`, `straight-line-track`, `curved-line-track`, `obstacle-course`, `maze`, `multi-object-nav`). |
+| `&physics=ideal\|realistic` | `?m=7&physics=realistic` | Opens the simulator in **Ideal** or **Realistic Maqueen** physics mode. |
+| `&learn=microbit\|maqueen\|python` | `?learn=maqueen` | Opens the **Hardware & MicroPython 101 Explorer** straight to that tab. |
+| `?tour=1` | `?tour=1` | Launches the **6-Step Interactive Spotlight Tour** immediately. |
+| `&autorun=1` | `?m=5&autorun=1` | Automatically starts running the mission as soon as MicroPython WASM boots. |
+| `&mode=challenge\|solution` | `?m=9&mode=challenge` | Forward-compatible learning-mode hook reserved for upcoming **v1.2 Challenge Mode**. |
+
+> **Draft Safety Guarantee:** If you open a `?m=...` link (or click **"Try in Simulator"** in Hardware 101) while you have unsaved custom code in the editor, the simulator automatically preserves your previous code under **`Saved → Auto-Backup: Previous Draft`** so your work is never lost!

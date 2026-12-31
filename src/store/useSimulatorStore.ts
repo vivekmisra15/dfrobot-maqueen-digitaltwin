@@ -1,7 +1,8 @@
 import { get, set } from 'idb-keyval';
 import { create } from 'zustand';
 import { AudioEngine } from '../audio/AudioEngine';
-import { PHASE1_STARTER_PROJECTS } from '../content/starterProjects';
+import { BUILTIN_SNIPPET_CODES } from '../content/learn101Content';
+import { GUIDED_MISSIONS, PHASE1_STARTER_PROJECTS } from '../content/starterProjects';
 import {
   DEFAULT_HARDWARE_CONFIG,
   type GravityDeviceType,
@@ -24,11 +25,39 @@ import {
 } from '../sim/world/presets';
 import { WORLD_MUTATION_OP } from '../sim/world/WorldMutationBus';
 import type { WorldObstacle, WorldSceneDefinition } from '../sim/world/WorldScene';
+import type { LearningMode, ParsedDeepLink } from '../utils/urlDeepLink';
 import { WorkerController } from '../worker/WorkerController';
 
 const STORAGE_KEY_WORKSPACE = 'maqueen_sim_workspace_v1';
 const STORAGE_KEY_SAVED_PROJECTS = 'maqueen_sim_saved_projects_v1';
 const STORAGE_KEY_SAVED_ARENAS = 'maqueen_sim_saved_arenas_v1';
+const STORAGE_KEY_UI_THEME = 'maqueen_sim_theme_v1';
+export const AUTO_BACKUP_PROJECT_ID = 'proj_auto_backup_draft';
+export const AUTO_BACKUP_PROJECT_NAME = 'Auto-Backup: Previous Draft';
+
+export type UiTheme = 'light' | 'dark';
+
+function readInitialTheme(): UiTheme {
+  if (typeof window === 'undefined') return 'light';
+  try {
+    return window.localStorage.getItem(STORAGE_KEY_UI_THEME) === 'dark' ? 'dark' : 'light';
+  } catch {
+    return 'light';
+  }
+}
+
+function applyThemeToDom(theme: UiTheme): void {
+  if (typeof document !== 'undefined') {
+    document.documentElement.dataset.theme = theme;
+  }
+  if (typeof window !== 'undefined') {
+    try {
+      window.localStorage.setItem(STORAGE_KEY_UI_THEME, theme);
+    } catch {
+      // Ignore storage errors
+    }
+  }
+}
 
 export interface SavedProject {
   id: string;
@@ -69,6 +98,9 @@ export interface SimulatorStoreState {
   consoleEntries: ConsoleEntry[];
   errorMessage: string | null;
   highlightedSource: { file: string; line: number; seq: number } | null;
+  learningMode: LearningMode;
+  deepLinkNotice: string | null;
+  uiTheme: UiTheme;
 
   // Hardware Config, Arena, Builder & Maqueen interactive sensor test inputs
   hardwareConfig: HardwareConfig;
@@ -112,6 +144,8 @@ export interface SimulatorStoreState {
   reset: () => void;
   setSpeed: (speedPercent: number) => void;
   toggleMute: () => void;
+  toggleUiTheme: () => void;
+  setUiTheme: (theme: UiTheme) => void;
   clearConsole: () => void;
   logSystemMessage: (text: string) => void;
   jumpToSource: (file: string, line: number) => void;
@@ -124,6 +158,13 @@ export interface SimulatorStoreState {
   renameFile: (oldName: string, newName: string) => boolean;
   deleteFile: (name: string) => void;
   loadStarterProject: (starterId: string, autoRun?: boolean) => void;
+  loadSnippetProject: (
+    title: string,
+    code: string,
+    options?: { arenaId?: string; autoRun?: boolean }
+  ) => Promise<{ backedUp: boolean }>;
+  applyDeepLink: (link: ParsedDeepLink) => void;
+  clearDeepLinkNotice: () => void;
   saveCurrentProject: () => Promise<void>;
   loadSavedProject: (id: string) => void;
   deleteSavedProject: (id: string) => Promise<void>;
@@ -192,6 +233,41 @@ let workerController: WorkerController | null = null;
 const audioEngine = new AudioEngine();
 let persistTimer: ReturnType<typeof setTimeout> | null = null;
 let workspaceTouched = false;
+let pendingDeepLinkAutoRun = false;
+let deepLinkOverrodeWorkspace = false;
+
+/**
+ * Returns true if the given files represent genuine student edits (i.e. not an
+ * unmodified built-in mission or Learn 101 quick snippet).
+ */
+export function isCustomWorkspaceFiles(files: ProjectFile[]): boolean {
+  if (!Array.isArray(files) || files.length === 0) return false;
+  if (files.length === 1 && files[0].name === 'main.py') {
+    const trimmed = files[0].content.trim();
+    if (!trimmed) return false;
+    if (BUILTIN_SNIPPET_CODES.has(trimmed)) return false;
+  }
+  for (const mission of GUIDED_MISSIONS) {
+    if (mission.files.length !== files.length) continue;
+    const allMatch = mission.files.every(
+      (mf, idx) =>
+        mf.name === files[idx].name && mf.content.trim() === files[idx].content.trim()
+    );
+    if (allMatch) return false;
+  }
+  return true;
+}
+
+function upsertAutoBackup(existing: SavedProject[], files: ProjectFile[]): SavedProject[] {
+  const entry: SavedProject = {
+    id: AUTO_BACKUP_PROJECT_ID,
+    name: AUTO_BACKUP_PROJECT_NAME,
+    updatedAt: Date.now(),
+    files: files.map((f) => ({ ...f })),
+  };
+  const filtered = existing.filter((p) => p.id !== AUTO_BACKUP_PROJECT_ID);
+  return [entry, ...filtered];
+}
 
 // Ensure Vite HMR cleanly terminates any stale Web Worker when dev files update
 if (import.meta.hot) {
@@ -257,6 +333,9 @@ export const useSimulatorStore = create<SimulatorStoreState>((setState, getState
   consoleEntries: [],
   errorMessage: null,
   highlightedSource: null,
+  learningMode: 'solution',
+  deepLinkNotice: null,
+  uiTheme: readInitialTheme(),
 
   hardwareConfig: {
     ...DEFAULT_HARDWARE_CONFIG,
@@ -329,6 +408,11 @@ export const useSimulatorStore = create<SimulatorStoreState>((setState, getState
         controller.setSensor(SAB_SLOTS.EXP_P0_INPUT, maqueenInputs.expP0);
         controller.setSensor(SAB_SLOTS.EXP_P1_INPUT, maqueenInputs.expP1);
         controller.setSensor(SAB_SLOTS.EXP_P2_INPUT, maqueenInputs.expP2);
+
+        if (pendingDeepLinkAutoRun) {
+          pendingDeepLinkAutoRun = false;
+          getState().run();
+        }
       },
       onSnapshot: (snapshot) => {
         setState({ snapshot });
@@ -397,8 +481,23 @@ export const useSimulatorStore = create<SimulatorStoreState>((setState, getState
           controller.setPhysicsMode(hydratedPhysicsMode);
         }
         const saved = await get<SavedProject[]>(STORAGE_KEY_SAVED_PROJECTS);
-        if (Array.isArray(saved)) {
-          setState({ savedProjects: saved });
+        let hydratedSaved: SavedProject[] = Array.isArray(saved) ? saved : [];
+        if (
+          deepLinkOverrodeWorkspace &&
+          ws &&
+          Array.isArray(ws.files) &&
+          isCustomWorkspaceFiles(ws.files)
+        ) {
+          hydratedSaved = upsertAutoBackup(hydratedSaved, ws.files);
+          await set(STORAGE_KEY_SAVED_PROJECTS, hydratedSaved);
+          const prevNotice = getState().deepLinkNotice;
+          const backupSuffix = 'Your previous unsaved code was backed up under Saved.';
+          setState({
+            deepLinkNotice: prevNotice ? `${prevNotice} ${backupSuffix}` : backupSuffix,
+          });
+        }
+        if (hydratedSaved.length > 0) {
+          setState({ savedProjects: hydratedSaved });
         }
         const savedArenas = await get<SavedArena[]>(STORAGE_KEY_SAVED_ARENAS);
         if (Array.isArray(savedArenas)) {
@@ -517,6 +616,17 @@ export const useSimulatorStore = create<SimulatorStoreState>((setState, getState
     const next = !getState().muted;
     audioEngine.setMuted(next);
     setState({ muted: next });
+  },
+
+  toggleUiTheme: () => {
+    const next: UiTheme = getState().uiTheme === 'light' ? 'dark' : 'light';
+    applyThemeToDom(next);
+    setState({ uiTheme: next });
+  },
+
+  setUiTheme: (theme) => {
+    applyThemeToDom(theme);
+    setState({ uiTheme: theme });
   },
 
   clearConsole: () => {
@@ -664,6 +774,139 @@ export const useSimulatorStore = create<SimulatorStoreState>((setState, getState
     }
     const { hardwareConfig, physicsMode } = getState();
     schedulePersistWorkspace(starter.title, files, files[0].name, hardwareConfig, nextArenaId, nextScene, physicsMode);
+  },
+
+  loadSnippetProject: async (title, code, options) => {
+    workspaceTouched = true;
+    const prevFiles = getState().files;
+    let backedUp = false;
+
+    if (isCustomWorkspaceFiles(prevFiles)) {
+      const nextSaved = upsertAutoBackup(getState().savedProjects, prevFiles);
+      setState({ savedProjects: nextSaved });
+      try {
+        await set(STORAGE_KEY_SAVED_PROJECTS, nextSaved);
+      } catch {
+        // Ignore IndexedDB unavailability
+      }
+      backedUp = true;
+    }
+
+    const files: ProjectFile[] = [{ name: 'main.py', content: code }];
+    const nextArenaId = options?.arenaId ?? getState().arenaId;
+    const nextScene = options?.arenaId ? getArenaPresetById(nextArenaId) : getState().arenaScene;
+    const nextSensorSource: SensorSourceMode = options?.arenaId
+      ? 'live_arena'
+      : getState().sensorSourceMode;
+
+    setState({
+      projectName: title,
+      files,
+      activeFileName: 'main.py',
+      arenaId: nextArenaId,
+      arenaScene: nextScene,
+      arenaUndoStack: options?.arenaId ? [] : getState().arenaUndoStack,
+      selectedObstacleIndex: null,
+      sensorSourceMode: nextSensorSource,
+      consoleEntries: [],
+      errorMessage: null,
+      highlightedSource: null,
+    });
+
+    if (options?.autoRun) {
+      if (options.arenaId) {
+        workerController?.setSensorSourceMode('live_arena');
+      }
+      if (getState().workerReady) {
+        getState().run();
+      } else {
+        pendingDeepLinkAutoRun = true;
+      }
+    } else if (options?.arenaId) {
+      workerController?.setArenaScene(nextScene);
+      workerController?.setSensorSourceMode('live_arena');
+    } else {
+      getState().stop();
+    }
+
+    const { hardwareConfig, physicsMode } = getState();
+    schedulePersistWorkspace(title, files, 'main.py', hardwareConfig, nextArenaId, nextScene, physicsMode);
+    return { backedUp };
+  },
+
+  applyDeepLink: (link) => {
+    const notices: string[] = [];
+
+    if (link.mode) {
+      setState({ learningMode: link.mode });
+    }
+
+    if (link.missionId) {
+      const mission = GUIDED_MISSIONS.find((m) => m.id === link.missionId);
+      if (mission) {
+        deepLinkOverrodeWorkspace = true;
+        workspaceTouched = true;
+        const files = mission.files.map((f) => ({ ...f }));
+        const targetArenaId = link.arenaId ?? mission.recommendedArenaId ?? getState().arenaId;
+        const targetScene = getArenaPresetById(targetArenaId);
+        setState({
+          projectName: mission.title,
+          files,
+          activeFileName: files[0].name,
+          arenaId: targetArenaId,
+          arenaScene: targetScene,
+          arenaUndoStack: [],
+          selectedObstacleIndex: null,
+          sensorSourceMode: 'live_arena',
+          consoleEntries: [],
+          errorMessage: null,
+          highlightedSource: null,
+        });
+        workerController?.setArenaScene(targetScene);
+        workerController?.setSensorSourceMode('live_arena');
+        notices.push(`Loaded Mission ${mission.number}: ${mission.title.replace(/^\d+\.\s*/, '')}.`);
+      }
+    } else if (link.arenaId) {
+      workspaceTouched = true;
+      const targetScene = getArenaPresetById(link.arenaId);
+      setState({
+        arenaId: link.arenaId,
+        arenaScene: targetScene,
+        arenaUndoStack: [],
+        selectedObstacleIndex: null,
+        sensorSourceMode: 'live_arena',
+      });
+      workerController?.setArenaScene(targetScene);
+      workerController?.setSensorSourceMode('live_arena');
+      notices.push(`Loaded arena: ${targetScene.name}.`);
+    }
+
+    if (link.physicsMode) {
+      setState({ physicsMode: link.physicsMode });
+      workerController?.setPhysicsMode(link.physicsMode);
+    }
+
+    if (link.autoRun) {
+      if (getState().workerReady) {
+        getState().run();
+      } else {
+        pendingDeepLinkAutoRun = true;
+      }
+    }
+
+    if (link.warnings.length > 0) {
+      for (const w of link.warnings) {
+        getState().logSystemMessage(`[Deep-Link] ${w}`);
+      }
+    }
+
+    if (notices.length > 0) {
+      setState({ deepLinkNotice: notices.join(' ') });
+    }
+  },
+
+  clearDeepLinkNotice: () => {
+    setState({ deepLinkNotice: null });
   },
 
   saveCurrentProject: async () => {

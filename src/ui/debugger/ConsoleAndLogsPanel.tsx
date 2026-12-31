@@ -1,11 +1,29 @@
-import { Activity, Cpu, LineChart, Terminal, Trash2, Zap } from 'lucide-react';
+import {
+  Activity,
+  ChevronDown,
+  ChevronUp,
+  Cpu,
+  LineChart,
+  Terminal,
+  Trash2,
+  Zap,
+} from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { useSimulatorStore } from '../../store/useSimulatorStore';
+import { Tooltip } from '../common/Tooltip';
 import { TelemetryPanel } from './TelemetryPanel';
 
 type DrawerTab = 'console' | 'telemetry' | 'pins' | 'i2c' | 'events';
 
-export function ConsoleAndLogsPanel() {
+interface ConsoleAndLogsPanelProps {
+  collapsed?: boolean;
+  onToggleCollapse?: () => void;
+}
+
+export function ConsoleAndLogsPanel({
+  collapsed = false,
+  onToggleCollapse,
+}: ConsoleAndLogsPanelProps) {
   const [tab, setTab] = useState<DrawerTab>('console');
   const consoleEntries = useSimulatorStore((s) => s.consoleEntries);
   const clearConsole = useSimulatorStore((s) => s.clearConsole);
@@ -27,12 +45,15 @@ export function ConsoleAndLogsPanel() {
     }
   }, [lastConsoleId, tab]);
 
-  // Auto-switch to Console when a Python runtime error arrives so tracebacks are never hidden
+  // Auto-switch to Console (and uncollapse if hidden) when a Python runtime error arrives
   useEffect(() => {
     if (errorMessage) {
       setTab('console');
+      if (collapsed && onToggleCollapse) {
+        onToggleCollapse();
+      }
     }
-  }, [errorMessage]);
+  }, [collapsed, errorMessage, onToggleCollapse]);
 
   const unreadConsoleCount =
     tab === 'console'
@@ -47,108 +68,147 @@ export function ConsoleAndLogsPanel() {
   return (
     <div className="flex h-full flex-col border-t border-slate-800 bg-slate-950">
       {/* Tab bar */}
-      <div className="flex items-center justify-between gap-1 border-b border-slate-800 px-2 py-1 text-xs">
-        <div className="flex min-w-0 items-center gap-1 overflow-x-auto">
-          <button
-            type="button"
-            onClick={() => setTab('console')}
-            className={`flex shrink-0 items-center gap-1 whitespace-nowrap rounded px-2 py-1 font-medium transition ${
-              tab === 'console'
-                ? 'bg-slate-800 text-sky-300'
-                : 'text-slate-400 hover:bg-slate-900 hover:text-slate-200'
-            }`}
-          >
-            <Terminal className="h-3.5 w-3.5" />
-            Console
-            {unreadConsoleCount > 0 && (
-              <span className="rounded bg-sky-500/30 px-1 text-[10px] text-sky-200">
-                +{unreadConsoleCount}
-              </span>
-            )}
-            {errorMessage && (
-              <span className="h-2 w-2 rounded-full bg-rose-500" title="Python error" />
-            )}
-          </button>
+      <div className="flex items-center justify-between gap-1 border-b border-slate-800 bg-slate-900 px-1.5 py-1 text-[11px]">
+        <div className="flex min-w-0 items-center gap-0.5 overflow-x-auto">
+          <Tooltip label="Python print() output and error tracebacks" placement="top">
+            <button
+              type="button"
+              onClick={() => {
+                setTab('console');
+                if (collapsed && onToggleCollapse) onToggleCollapse();
+              }}
+              className={`flex shrink-0 items-center gap-1 whitespace-nowrap rounded px-1.5 py-1 font-medium transition ${
+                tab === 'console'
+                  ? 'bg-slate-800 text-sky-300'
+                  : 'text-slate-400 hover:bg-slate-800/60 hover:text-slate-200'
+              }`}
+            >
+              <Terminal className="h-3.5 w-3.5" />
+              Console
+              {unreadConsoleCount > 0 && (
+                <span className="rounded bg-sky-500/20 px-1 text-[10px] text-sky-300">
+                  +{unreadConsoleCount}
+                </span>
+              )}
+              {errorMessage && (
+                <span className="h-2 w-2 rounded-full bg-rose-500" title="Python error" />
+              )}
+            </button>
+          </Tooltip>
 
-          <button
-            type="button"
-            onClick={() => setTab('telemetry')}
-            title="Live Motor PWM, Wheel Speed & Sensor Charts"
-            className={`flex shrink-0 items-center gap-1 whitespace-nowrap rounded px-2 py-1 font-medium transition ${
-              tab === 'telemetry'
-                ? 'bg-slate-800 text-sky-300'
-                : 'text-slate-400 hover:bg-slate-900 hover:text-slate-200'
-            }`}
-          >
-            <LineChart className="h-3.5 w-3.5" />
-            Charts
-          </button>
+          <Tooltip label="Live Motor PWM, Wheel Speed & Ultrasonic/Line Charts" placement="top">
+            <button
+              type="button"
+              onClick={() => {
+                setTab('telemetry');
+                if (collapsed && onToggleCollapse) onToggleCollapse();
+              }}
+              className={`flex shrink-0 items-center gap-1 whitespace-nowrap rounded px-1.5 py-1 font-medium transition ${
+                tab === 'telemetry'
+                  ? 'bg-slate-800 text-sky-300'
+                  : 'text-slate-400 hover:bg-slate-800/60 hover:text-slate-200'
+              }`}
+            >
+              <LineChart className="h-3.5 w-3.5" />
+              Charts
+            </button>
+          </Tooltip>
 
-          <button
-            type="button"
-            onClick={() => setTab('pins')}
-            title="Live GPIO Pins (P0–P20)"
-            className={`flex shrink-0 items-center gap-1 whitespace-nowrap rounded px-2 py-1 font-medium transition ${
-              tab === 'pins'
-                ? 'bg-slate-800 text-sky-300'
-                : 'text-slate-400 hover:bg-slate-900 hover:text-slate-200'
-            }`}
-          >
-            <Cpu className="h-3.5 w-3.5" />
-            Pins
-          </button>
+          <Tooltip label="Live electrical states of micro:bit pins P0–P20" placement="top">
+            <button
+              type="button"
+              onClick={() => {
+                setTab('pins');
+                if (collapsed && onToggleCollapse) onToggleCollapse();
+              }}
+              className={`flex shrink-0 items-center gap-1 whitespace-nowrap rounded px-1.5 py-1 font-medium transition ${
+                tab === 'pins'
+                  ? 'bg-slate-800 text-sky-300'
+                  : 'text-slate-400 hover:bg-slate-800/60 hover:text-slate-200'
+              }`}
+            >
+              <Cpu className="h-3.5 w-3.5" />
+              Pins
+            </button>
+          </Tooltip>
 
-          <button
-            type="button"
-            onClick={() => setTab('i2c')}
-            title="Live I2C Bus Transactions"
-            className={`flex shrink-0 items-center gap-1 whitespace-nowrap rounded px-2 py-1 font-medium transition ${
-              tab === 'i2c'
-                ? 'bg-slate-800 text-sky-300'
-                : 'text-slate-400 hover:bg-slate-900 hover:text-slate-200'
-            }`}
-          >
-            <Zap className="h-3.5 w-3.5" />
-            I2C
-            {i2cLog.length > 0 && (
-              <span className="rounded bg-slate-700 px-1 text-[10px] text-slate-200">
-                {i2cLog.length}
-              </span>
-            )}
-          </button>
+          <Tooltip label="Raw I2C 0x10 motor/servo packets with clickable line numbers" placement="top">
+            <button
+              type="button"
+              onClick={() => {
+                setTab('i2c');
+                if (collapsed && onToggleCollapse) onToggleCollapse();
+              }}
+              className={`flex shrink-0 items-center gap-1 whitespace-nowrap rounded px-1.5 py-1 font-medium transition ${
+                tab === 'i2c'
+                  ? 'bg-slate-800 text-sky-300'
+                  : 'text-slate-400 hover:bg-slate-800/60 hover:text-slate-200'
+              }`}
+            >
+              <Zap className="h-3.5 w-3.5" />
+              I2C
+              {i2cLog.length > 0 && (
+                <span className="rounded bg-slate-800 px-1 text-[10px] text-slate-300">
+                  {i2cLog.length}
+                </span>
+              )}
+            </button>
+          </Tooltip>
 
-          <button
-            type="button"
-            onClick={() => setTab('events')}
-            className={`flex shrink-0 items-center gap-1 whitespace-nowrap rounded px-2 py-1 font-medium transition ${
-              tab === 'events'
-                ? 'bg-slate-800 text-sky-300'
-                : 'text-slate-400 hover:bg-slate-900 hover:text-slate-200'
-            }`}
-          >
-            <Activity className="h-3.5 w-3.5" />
-            Events
-            {events.length > 0 && (
-              <span className="rounded bg-slate-700 px-1 text-[10px] text-slate-200">
-                {events.length}
-              </span>
-            )}
-          </button>
+          <Tooltip label="Hardware events, collisions, IR keys & pin-conflict warnings" placement="top">
+            <button
+              type="button"
+              onClick={() => {
+                setTab('events');
+                if (collapsed && onToggleCollapse) onToggleCollapse();
+              }}
+              className={`flex shrink-0 items-center gap-1 whitespace-nowrap rounded px-1.5 py-1 font-medium transition ${
+                tab === 'events'
+                  ? 'bg-slate-800 text-sky-300'
+                  : 'text-slate-400 hover:bg-slate-800/60 hover:text-slate-200'
+              }`}
+            >
+              <Activity className="h-3.5 w-3.5" />
+              Events
+              {events.length > 0 && (
+                <span className="rounded bg-slate-800 px-1 text-[10px] text-slate-300">
+                  {events.length}
+                </span>
+              )}
+            </button>
+          </Tooltip>
         </div>
 
-        {tab === 'console' && (
-          <button
-            type="button"
-            onClick={clearConsole}
-            className="flex shrink-0 items-center gap-1 whitespace-nowrap rounded px-2 py-1 text-slate-500 hover:bg-slate-800 hover:text-slate-200"
-          >
-            <Trash2 className="h-3.5 w-3.5" />
-            Clear
-          </button>
-        )}
+        <div className="flex shrink-0 items-center gap-1">
+          {tab === 'console' && !collapsed && (
+            <Tooltip label="Clear console output" placement="top">
+              <button
+                type="button"
+                onClick={clearConsole}
+                className="flex shrink-0 items-center gap-1 whitespace-nowrap rounded px-1.5 py-1 text-slate-400 hover:bg-slate-800 hover:text-slate-200"
+              >
+                <Trash2 className="h-3.5 w-3.5" />
+                Clear
+              </button>
+            </Tooltip>
+          )}
+          {onToggleCollapse && (
+            <Tooltip label={collapsed ? 'Expand Console & Inspector' : 'Collapse drawer for more code space'} placement="top">
+              <button
+                type="button"
+                onClick={onToggleCollapse}
+                aria-label={collapsed ? 'Expand Console drawer' : 'Collapse Console drawer'}
+                className="rounded p-1 text-slate-400 hover:bg-slate-800 hover:text-slate-200"
+              >
+                {collapsed ? <ChevronUp className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />}
+              </button>
+            </Tooltip>
+          )}
+        </div>
       </div>
 
       {/* Tab content */}
+      {!collapsed && (
       <div
         ref={consoleScrollRef}
         className="min-h-0 flex-1 overflow-auto p-2 font-mono text-xs"
@@ -299,6 +359,7 @@ export function ConsoleAndLogsPanel() {
           </div>
         )}
       </div>
+      )}
     </div>
   );
 }

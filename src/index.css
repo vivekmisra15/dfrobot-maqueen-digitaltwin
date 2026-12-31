@@ -11,3 +11,97 @@ body,
   margin: 0;
   padding: 0;
 }
+
+/*
+ * Dual-Theme Design System:
+ * - "Paper Lab" (data-theme="light", default): Warm architectural linen desk-mat
+ *   with crisp porcelain cards, deep slate-ink typography, studio cobalt accents,
+ *   and calm robotics emerald controls.
+ * - "Night Lab" (data-theme="dark"): Classic dark engineering workbench.
+ */
+:root[data-theme="light"] {
+  color-scheme: light;
+
+  /* Tailwind v4 slate scale remapped to warm linen & porcelain paper ramp */
+  --color-slate-950: #f3f1eb;
+  --color-slate-900: #fcfbf8;
+  --color-slate-800: #e7e3d9;
+  --color-slate-700: #cfc9bc;
+  --color-slate-600: #9d9688;
+  --color-slate-500: #6d7582;
+  --color-slate-400: #505968;
+  --color-slate-300: #2e3846;
+  --color-slate-200: #1e2736;
+  --color-slate-100: #141c27;
+
+  /* High-contrast Studio Cobalt accents on light porcelain */
+  --color-sky-200: #1e40af;
+  --color-sky-300: #1d4ed8;
+  --color-sky-400: #2563eb;
+  --color-sky-500: #2563eb;
+  --color-sky-600: #1d4ed8;
+  --color-sky-950: #eff6ff;
+
+  /* Calm Studio Emerald accents */
+  --color-emerald-200: #065f46;
+  --color-emerald-300: #047857;
+  --color-emerald-400: #059669;
+  --color-emerald-500: #0f8a5f;
+  --color-emerald-600: #0d7a54;
+  --color-emerald-950: #ecfdf5;
+
+  /* Warm Studio Terracotta-Amber accents */
+  --color-amber-200: #9a3412;
+  --color-amber-300: #b45309;
+  --color-amber-400: #c2571a;
+  --color-amber-500: #d96b27;
+
+  /* Studio Plum accents */
+  --color-violet-200: #5b21b6;
+  --color-violet-300: #6d28d9;
+  --color-violet-400: #7c3aed;
+  --color-violet-500: #7c3aed;
+  --color-violet-600: #6d28d9;
+
+  /* Studio Crimson accents */
+  --color-rose-200: #9f1239;
+  --color-rose-300: #be123c;
+  --color-rose-400: #dc2626;
+  --color-rose-500: #dc2626;
+  --color-rose-600: #dc2626;
+  --color-rose-950: #fff1f2;
+
+  --modal-backdrop: rgba(20, 28, 39, 0.44);
+  --tooltip-bg: #18202c;
+  --tooltip-fg: #fcfbf8;
+  --tooltip-border: #334155;
+  --spotlight-shadow: rgba(20, 28, 39, 0.56);
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --modal-backdrop: rgba(2, 6, 23, 0.78);
+  --tooltip-bg: #0f172a;
+  --tooltip-fg: #f1f5f9;
+  --tooltip-border: #334155;
+  --spotlight-shadow: rgba(2, 6, 23, 0.78);
+}
+
+/* Subtle engineering drafting-dot texture for Paper Lab light background */
+:root[data-theme="light"] .paper-canvas-surface {
+  background-color: #f3f1eb;
+  background-image: radial-gradient(rgba(157, 150, 136, 0.35) 1px, transparent 1px);
+  background-size: 20px 20px;
+}
+
+/* Keep light-mode text crisp on solid colored buttons (without overriding disabled states) */
+:root[data-theme="light"] .btn-on-solid:not(:disabled) {
+  color: #fcfbf8;
+}
+
+/* Clean custom tooltip styling */
+.sim-tooltip-bubble {
+  background-color: var(--tooltip-bg);
+  color: var(--tooltip-fg);
+  border: 1px solid var(--tooltip-border);
+}

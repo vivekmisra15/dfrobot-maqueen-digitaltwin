@@ -1,12 +1,12 @@
 # DFRobot Maqueen Lite Digital Twin
 
-[![Live Demo](https://img.shields.io/badge/Live%20Simulator-v1.0%20on%20GitHub%20Pages-10b981.svg)](https://vivekmisra15.github.io/dfrobot-maqueen-digitaltwin/)
+[![Live Demo](https://img.shields.io/badge/Live%20Simulator-v1.1%20on%20GitHub%20Pages-10b981.svg)](https://vivekmisra15.github.io/dfrobot-maqueen-digitaltwin/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](./LICENSE)
-[![Tests](https://img.shields.io/badge/Vitest-54%20passing-brightgreen.svg)](#development--testing)
+[![Tests](https://img.shields.io/badge/Vitest-62%20passing-brightgreen.svg)](#development--testing)
 [![Runtime](https://img.shields.io/badge/Runtime-MicroPython%20WASM-0ea5e9.svg)](#architecture)
 [![Hardware](https://img.shields.io/badge/Target-micro%3Abit%20V2%20%2B%20Maqueen%20Lite%204.2-e11d48.svg)](#hardware-modeled)
 
-> **Try it right in your browser (no install or sign-in):** **[Launch Maqueen Lite Digital Twin v1.0 →](https://vivekmisra15.github.io/dfrobot-maqueen-digitaltwin/)**
+> **Try it right in your browser (no install or sign-in):** **[Launch Maqueen Lite Digital Twin →](https://vivekmisra15.github.io/dfrobot-maqueen-digitaltwin/)**
 
 A **local-first, browser-based MicroPython robotics simulator and digital twin** for the **DFRobot Maqueen Lite (V4.2 / ROB0148)** controlled by a **BBC micro:bit V2**.
 
@@ -36,10 +36,15 @@ Write genuine MicroPython in the browser, watch every onboard LED, motor, servo,
 - **6 Built-In Courses:** Open Practice Area, Straight Line-Following Track, Curved Line-Following Track, Obstacle Avoidance Course, Corridor Maze (with goal ring), and Multi-Object Navigation Course.
 - **Live Mid-Run Arena Builder:** Paint matte-black floor tape (`16–48 mm`), erase to white, drop/drag/resize blocks and circular pillars, aim Start Pose, Undo, save custom courses locally in IndexedDB, and Import/Export `.arena.json` — all reacting in `≤ 2 ms` even while code is actively running.
 
-### Debugging Lab & Guided Curriculum
+### Calm Studio UI, Themes, Onboarding & Hardware 101
+- **`Paper Lab` (Light Default) & `Night Lab` (Dark) Themes:** Warm architectural linen-and-porcelain light workspace with matching light CodeMirror syntax highlighting and a 1-click theme switcher.
+- **Decluttered Workspace & Hover Tooltips:** Consolidated **`Missions`**, **`Learn ▾`**, and **`Project ▾`** controls, on-demand **`Edit Arena`** builder toggle, collapsible Hardware & Console panes, and plain-English hover tooltips on every button.
+- **Minimal Welcome Splash + Tour 101 & Workbench 102:** Clean 2-choice startup screen plus beginner (**Tour 101**) and optional power-user (**Workbench 102**) guided tours — all reopenable anytime from **`Learn ▾`**.
+- **Interactive Hardware & MicroPython 101 Explorer:** Clickable diagrams of **BBC micro:bit V2** and **DFRobot Maqueen Lite 4.2** with plain-English explanations, 1-click **"Try in Simulator"** snippets, and a MicroPython Quick Reference cheat sheet.
+- **Shareable & Book QR Deep-Links:** Link directly to any mission (`?m=9`), arena (`&a=curved-line-track`), physics preset (`&physics=realistic`), or 101 guide (`?learn=maqueen`) with automatic non-destructive backup of any unsaved student draft.
 - **Single-Step Debugger (`Step`):** Line-by-line execution with amber active-line highlighting, automatic tab-following across multi-file imports, and clickable `file:line` jump links in the **I2C** and **Events** monitors.
 - **Live Telemetry Strip Charts (`Charts` Tab):** Real-time SVG graphs comparing Left/Right Motor Commanded PWM vs. Actual Wheel Speed alongside HC-SR04 distance and `P13`/`P14` line triggers.
-- **17 Guided MicroPython Missions (`Missions`):** Structured learning briefings covering every core sensor, actuator, and autonomous algorithm — all verified by automated tests.
+- **17 Guided MicroPython Missions (`Missions`):** Structured learning briefings with 1-click **Copy QR Link** buttons covering every core sensor, actuator, and autonomous algorithm — all verified by automated tests.
 - **In-App Compatibility Matrix (`Compat`):** Transparent breakdown of full support, physical approximations, and documented simulation limits.
 
 ---

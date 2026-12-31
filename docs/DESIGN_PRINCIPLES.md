@@ -99,6 +99,15 @@
 
 ---
 
+## 11. Calm Progressive Disclosure, First-10-Seconds Clarity & Non-Destructive Deep-Links *(Added in v1.1)*
+**Rule:** Present a calm, approachable studio workspace by default (progressive disclosure over permanent visual clutter), keep learning guides re-triggerable anytime, and never silently overwrite a student's unsaved code via deep-links.
+
+- **In plain English:** Robotics workbenches overwhelm beginners when 40+ controls and neon borders compete for attention at once. We default to our calm **`Paper Lab` (Light)** theme (with 1-click **`Night Lab` Dark** toggle), keep the Arena Builder tucked behind **`Edit Arena`**, consolidate secondary actions into **`Learn ▾`** and **`Project ▾`**, allow collapsing the Hardware and Console panes, add hover tooltips to every button, greet newcomers with a minimal 2-choice splash, and reserve deep tab walkthroughs for an optional **Workbench 102** tour. Whenever a QR link or 101 snippet replaces custom code, the previous draft is automatically saved under `Project → Saved → Auto-Backup: Previous Draft`.
+- **What we NEVER do:** Force unskippable onboarding popups, hide learning guides after first dismissal, crowd the header with competing neon outlines, or silently destroy unsaved student programs when a URL parameter loads a mission.
+- **How we enforce it:** Scoped `:root[data-theme="light"]` CSS-variable theming + CodeMirror `Compartment` switching, `Learn ▾` / `Project ▾` menus, `isCustomWorkspaceFiles()` auto-backup protection, and automated tests running every Learn 101 snippet in headless MicroPython WASM.
+
+---
+
 ## Revision History
 
 | Date | Phase | Summary of Changes |
@@ -107,3 +116,4 @@
 | 2026-12-28 | Pre-Phase 0 | Clarified raw `microbit`-only execution (no `maqueen.py` required) and promoted multi-file custom student library imports into MVP (ADR-010). |
 | 2026-12-29 | Phase 3 | Removed personal name references for general student/educator use; validated Principles #1–#10 across Phases 1–3 (`44 / 44` automated tests passing). |
 | 2026-12-30 | Phase 5 (v1.0) | Completed all 5 phases honoring all 10 principles (`53 / 53` automated tests passing, offline `.hex` export verified round-trip, in-app Compatibility Matrix & 17 guided missions live). |
+| 2026-12-31 | v1.1 | Added Principle #11 (Gentle First 10 Seconds & Non-Destructive Deep-Links) with interactive onboarding, micro:bit & Maqueen 101 explorer, and permanent QR deep-links (`62 / 62` automated tests passing). |
