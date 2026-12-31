@@ -1,9 +1,12 @@
 # DFRobot Maqueen Lite Digital Twin
 
+[![Live Demo](https://img.shields.io/badge/Live%20Simulator-v1.0%20on%20GitHub%20Pages-10b981.svg)](https://vivekmisra15.github.io/dfrobot-maqueen-digitaltwin/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](./LICENSE)
 [![Tests](https://img.shields.io/badge/Vitest-54%20passing-brightgreen.svg)](#development--testing)
 [![Runtime](https://img.shields.io/badge/Runtime-MicroPython%20WASM-0ea5e9.svg)](#architecture)
 [![Hardware](https://img.shields.io/badge/Target-micro%3Abit%20V2%20%2B%20Maqueen%20Lite%204.2-e11d48.svg)](#hardware-modeled)
+
+> **Try it right in your browser (no install or sign-in):** **[Launch Maqueen Lite Digital Twin v1.0 →](https://vivekmisra15.github.io/dfrobot-maqueen-digitaltwin/)**
 
 A **local-first, browser-based MicroPython robotics simulator and digital twin** for the **DFRobot Maqueen Lite (V4.2 / ROB0148)** controlled by a **BBC micro:bit V2**.
 
