@@ -38,6 +38,7 @@ import { MicrobitV2Board } from './ui/dashboard/MicrobitV2Board';
 import { SensorControlPanel } from './ui/dashboard/SensorControlPanel';
 import { ConsoleAndLogsPanel } from './ui/debugger/ConsoleAndLogsPanel';
 import { PythonEditor } from './ui/editor/PythonEditor';
+import { MissionCompanionBar } from './ui/mission/MissionCompanionBar';
 import { CompatibilityModal } from './ui/modals/CompatibilityModal';
 import { Learn101Modal } from './ui/modals/Learn101Modal';
 import { MissionsModal } from './ui/modals/MissionsModal';
@@ -834,8 +835,9 @@ export function App() {
 
       {/* Dynamic-Resize Workbench: Code & Arena fluidly resize as the Hardware pane slides in/out (zero overlap!) */}
       <main className="relative flex min-h-0 flex-1 flex-col overflow-y-auto lg:flex-row lg:overflow-hidden">
-        {/* Pane 1: Multi-file Python Editor + Collapsible Console/Inspector Drawer */}
+        {/* Pane 1: Mission Companion Strip (when active) + Multi-file Python Editor + Collapsible Console Drawer */}
         <section className="flex min-h-[420px] min-w-0 flex-col border-b border-slate-800 lg:min-h-0 lg:flex-[5] lg:border-b-0 lg:border-r">
+          <MissionCompanionBar onNextMission={maybeAutoOpenHardwareForMission} />
           <div data-tour="editor" className="min-h-0 flex-[3] overflow-hidden">
             <PythonEditor />
           </div>

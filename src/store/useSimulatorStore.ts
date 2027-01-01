@@ -2,12 +2,24 @@ import { get, set } from 'idb-keyval';
 import { create } from 'zustand';
 import { AudioEngine } from '../audio/AudioEngine';
 import { BUILTIN_SNIPPET_CODES } from '../content/learn101Content';
+import {
+  BUILTIN_CHALLENGE_CODES,
+  getMissionChallenge,
+} from '../content/missionChallenges';
 import { GUIDED_MISSIONS, PHASE1_STARTER_PROJECTS } from '../content/starterProjects';
 import {
   DEFAULT_HARDWARE_CONFIG,
   type GravityDeviceType,
   type HardwareConfig,
 } from '../sim/hal/BoardProfiles';
+import {
+  createMissionRunAccumulator,
+  evaluateMissionGoals,
+  ingestMissionAudioCommand,
+  ingestMissionSnapshot,
+  type MissionRunAccumulator,
+  type MissionVerificationResult,
+} from '../sim/missions/MissionVerifier';
 import type { PhysicsMode } from '../sim/physics/CalibrationProfiles';
 import {
   SAB_SLOTS,
@@ -31,9 +43,18 @@ import { WorkerController } from '../worker/WorkerController';
 const STORAGE_KEY_WORKSPACE = 'maqueen_sim_workspace_v1';
 const STORAGE_KEY_SAVED_PROJECTS = 'maqueen_sim_saved_projects_v1';
 const STORAGE_KEY_SAVED_ARENAS = 'maqueen_sim_saved_arenas_v1';
+const STORAGE_KEY_MISSION_DRAFTS = 'maqueen_sim_mission_drafts_v1';
+const STORAGE_KEY_COMPLETED_MISSIONS = 'maqueen_sim_completed_missions_v1';
 const STORAGE_KEY_UI_THEME = 'maqueen_sim_theme_v1';
 export const AUTO_BACKUP_PROJECT_ID = 'proj_auto_backup_draft';
 export const AUTO_BACKUP_PROJECT_NAME = 'Auto-Backup: Previous Draft';
+
+export interface MissionCompletionRecord {
+  completedAt: number;
+  bestMode: LearningMode;
+  fewestHints: number;
+  passedRealistic: boolean;
+}
 
 export type UiTheme = 'light' | 'dark';
 
@@ -98,7 +119,13 @@ export interface SimulatorStoreState {
   consoleEntries: ConsoleEntry[];
   errorMessage: string | null;
   highlightedSource: { file: string; line: number; seq: number } | null;
+  activeMissionId: string | null;
   learningMode: LearningMode;
+  hintsRevealedCount: number;
+  missionDrafts: Record<string, ProjectFile[]>;
+  completedMissions: Record<string, MissionCompletionRecord>;
+  missionVerification: MissionVerificationResult | null;
+  missionJustCompletedSeq: number;
   deepLinkNotice: string | null;
   uiTheme: UiTheme;
 
@@ -157,7 +184,11 @@ export interface SimulatorStoreState {
   addFile: (name: string, initialContent?: string) => boolean;
   renameFile: (oldName: string, newName: string) => boolean;
   deleteFile: (name: string) => void;
-  loadStarterProject: (starterId: string, autoRun?: boolean) => void;
+  loadStarterProject: (starterId: string, autoRun?: boolean, mode?: LearningMode) => void;
+  setLearningMode: (mode: LearningMode) => void;
+  revealNextHint: () => void;
+  resetMissionStarterCode: () => void;
+  exitActiveMission: () => void;
   loadSnippetProject: (
     title: string,
     code: string,
@@ -232,13 +263,36 @@ export interface SimulatorStoreState {
 let workerController: WorkerController | null = null;
 const audioEngine = new AudioEngine();
 let persistTimer: ReturnType<typeof setTimeout> | null = null;
+let draftPersistTimer: ReturnType<typeof setTimeout> | null = null;
 let workspaceTouched = false;
 let pendingDeepLinkAutoRun = false;
 let deepLinkOverrodeWorkspace = false;
+let missionRunAcc: MissionRunAccumulator | null = null;
+let missionPassedInCurrentRun = false;
+
+function schedulePersistMissionDrafts(drafts: Record<string, ProjectFile[]>): void {
+  if (draftPersistTimer) clearTimeout(draftPersistTimer);
+  draftPersistTimer = setTimeout(() => {
+    void set(STORAGE_KEY_MISSION_DRAFTS, drafts);
+  }, 450);
+}
+
+function buildEmptyVerification(missionId: string | null): MissionVerificationResult | null {
+  const challenge = getMissionChallenge(missionId);
+  if (!challenge || !missionId) return null;
+  return {
+    missionId,
+    goals: challenge.goals.map((g) => ({ id: g.id, label: g.label, passed: false })),
+    passedCount: 0,
+    totalCount: challenge.goals.length,
+    allPassed: false,
+    hadError: false,
+  };
+}
 
 /**
  * Returns true if the given files represent genuine student edits (i.e. not an
- * unmodified built-in mission or Learn 101 quick snippet).
+ * unmodified built-in mission, Challenge starter scaffold, or Learn 101 snippet).
  */
 export function isCustomWorkspaceFiles(files: ProjectFile[]): boolean {
   if (!Array.isArray(files) || files.length === 0) return false;
@@ -246,6 +300,10 @@ export function isCustomWorkspaceFiles(files: ProjectFile[]): boolean {
     const trimmed = files[0].content.trim();
     if (!trimmed) return false;
     if (BUILTIN_SNIPPET_CODES.has(trimmed)) return false;
+    if (BUILTIN_CHALLENGE_CODES.has(trimmed)) return false;
+  }
+  if (files.every((f) => BUILTIN_CHALLENGE_CODES.has(f.content.trim()))) {
+    return false;
   }
   for (const mission of GUIDED_MISSIONS) {
     if (mission.files.length !== files.length) continue;
@@ -333,7 +391,13 @@ export const useSimulatorStore = create<SimulatorStoreState>((setState, getState
   consoleEntries: [],
   errorMessage: null,
   highlightedSource: null,
-  learningMode: 'solution',
+  activeMissionId: null,
+  learningMode: 'challenge',
+  hintsRevealedCount: 0,
+  missionDrafts: {},
+  completedMissions: {},
+  missionVerification: null,
+  missionJustCompletedSeq: 0,
   deepLinkNotice: null,
   uiTheme: readInitialTheme(),
 
@@ -415,15 +479,118 @@ export const useSimulatorStore = create<SimulatorStoreState>((setState, getState
         }
       },
       onSnapshot: (snapshot) => {
-        setState({ snapshot });
+        const state = getState();
+        let nextVerification = state.missionVerification;
+        let nextCompleted = state.completedMissions;
+        let nextCompletedSeq = state.missionJustCompletedSeq;
+        let completedChanged = false;
+
+        if (state.activeMissionId && missionRunAcc) {
+          const challenge = getMissionChallenge(state.activeMissionId);
+          if (challenge) {
+            ingestMissionSnapshot(missionRunAcc, snapshot, state.consoleEntries);
+            nextVerification = evaluateMissionGoals(
+              state.activeMissionId,
+              challenge.goals,
+              missionRunAcc,
+              snapshot
+            );
+            if (nextVerification.allPassed && !missionPassedInCurrentRun) {
+              missionPassedInCurrentRun = true;
+              const prev = state.completedMissions[state.activeMissionId];
+              const isChallenge = state.learningMode === 'challenge';
+              const bestMode: LearningMode =
+                prev?.bestMode === 'challenge' || isChallenge ? 'challenge' : 'solution';
+              const fewestHints = isChallenge
+                ? prev && prev.bestMode === 'challenge'
+                  ? Math.min(prev.fewestHints, state.hintsRevealedCount)
+                  : state.hintsRevealedCount
+                : prev?.fewestHints ?? 3;
+              const passedRealistic =
+                (prev?.passedRealistic ?? false) || state.physicsMode === 'realistic';
+              nextCompleted = {
+                ...state.completedMissions,
+                [state.activeMissionId]: {
+                  completedAt: Date.now(),
+                  bestMode,
+                  fewestHints,
+                  passedRealistic,
+                },
+              };
+              nextCompletedSeq += 1;
+              completedChanged = true;
+            }
+          }
+        }
+
+        if (completedChanged) {
+          setState({
+            snapshot,
+            missionVerification: nextVerification,
+            completedMissions: nextCompleted,
+            missionJustCompletedSeq: nextCompletedSeq,
+          });
+          void set(STORAGE_KEY_COMPLETED_MISSIONS, nextCompleted);
+        } else if (nextVerification !== state.missionVerification) {
+          setState({ snapshot, missionVerification: nextVerification });
+        } else {
+          setState({ snapshot });
+        }
       },
       onConsole: (entries) => {
         setState((state) => ({
           consoleEntries: [...state.consoleEntries, ...entries].slice(-500),
         }));
+        const state = getState();
+        if (state.activeMissionId && missionRunAcc && state.snapshot) {
+          const challenge = getMissionChallenge(state.activeMissionId);
+          if (challenge) {
+            ingestMissionSnapshot(missionRunAcc, state.snapshot, state.consoleEntries);
+            const result = evaluateMissionGoals(
+              state.activeMissionId,
+              challenge.goals,
+              missionRunAcc,
+              state.snapshot
+            );
+            if (result.allPassed && !missionPassedInCurrentRun) {
+              missionPassedInCurrentRun = true;
+              const prev = state.completedMissions[state.activeMissionId];
+              const isChallenge = state.learningMode === 'challenge';
+              const bestMode: LearningMode =
+                prev?.bestMode === 'challenge' || isChallenge ? 'challenge' : 'solution';
+              const fewestHints = isChallenge
+                ? prev && prev.bestMode === 'challenge'
+                  ? Math.min(prev.fewestHints, state.hintsRevealedCount)
+                  : state.hintsRevealedCount
+                : prev?.fewestHints ?? 3;
+              const passedRealistic =
+                (prev?.passedRealistic ?? false) || state.physicsMode === 'realistic';
+              const nextCompleted = {
+                ...state.completedMissions,
+                [state.activeMissionId]: {
+                  completedAt: Date.now(),
+                  bestMode,
+                  fewestHints,
+                  passedRealistic,
+                },
+              };
+              setState({
+                missionVerification: result,
+                completedMissions: nextCompleted,
+                missionJustCompletedSeq: state.missionJustCompletedSeq + 1,
+              });
+              void set(STORAGE_KEY_COMPLETED_MISSIONS, nextCompleted);
+            } else {
+              setState({ missionVerification: result });
+            }
+          }
+        }
       },
       onAudio: (command) => {
         audioEngine.handleCommand(command);
+        if (missionRunAcc) {
+          ingestMissionAudioCommand(missionRunAcc, command);
+        }
       },
       onStatus: (status, errorMessage) => {
         if (status !== 'running' && status !== 'paused') {
@@ -515,6 +682,16 @@ export const useSimulatorStore = create<SimulatorStoreState>((setState, getState
             .filter((x): x is SavedArena => x !== null);
           setState({ savedArenas: cleanArenas });
         }
+        const savedDrafts = await get<Record<string, ProjectFile[]>>(STORAGE_KEY_MISSION_DRAFTS);
+        if (savedDrafts && typeof savedDrafts === 'object') {
+          setState({ missionDrafts: savedDrafts });
+        }
+        const savedCompleted = await get<Record<string, MissionCompletionRecord>>(
+          STORAGE_KEY_COMPLETED_MISSIONS
+        );
+        if (savedCompleted && typeof savedCompleted === 'object') {
+          setState({ completedMissions: savedCompleted });
+        }
       } catch {
         // Ignore IndexedDB unavailability in private/restricted modes
       }
@@ -523,9 +700,23 @@ export const useSimulatorStore = create<SimulatorStoreState>((setState, getState
 
   run: () => {
     audioEngine.unlock();
-    const { files, speedPercent, hardwareConfig, arenaScene, physicsMode, sensorSourceMode } =
-      getState();
-    setState({ consoleEntries: [], errorMessage: null, highlightedSource: null });
+    const {
+      files,
+      speedPercent,
+      hardwareConfig,
+      arenaScene,
+      physicsMode,
+      sensorSourceMode,
+      activeMissionId,
+    } = getState();
+    missionPassedInCurrentRun = false;
+    missionRunAcc = activeMissionId ? createMissionRunAccumulator(files) : null;
+    setState({
+      consoleEntries: [],
+      errorMessage: null,
+      highlightedSource: null,
+      missionVerification: buildEmptyVerification(activeMissionId),
+    });
     workerController?.run(
       files,
       'main.py',
@@ -549,14 +740,29 @@ export const useSimulatorStore = create<SimulatorStoreState>((setState, getState
 
   stepOnce: () => {
     audioEngine.unlock();
-    const { status, files, speedPercent, hardwareConfig, arenaScene, physicsMode, sensorSourceMode } =
-      getState();
+    const {
+      status,
+      files,
+      speedPercent,
+      hardwareConfig,
+      arenaScene,
+      physicsMode,
+      sensorSourceMode,
+      activeMissionId,
+    } = getState();
     if (status === 'paused' || status === 'running') {
       workerController?.stepOnce();
       return;
     }
     // Start fresh in single-step mode (pauses before executing the first line of main.py!)
-    setState({ consoleEntries: [], errorMessage: null, highlightedSource: null });
+    missionPassedInCurrentRun = false;
+    missionRunAcc = activeMissionId ? createMissionRunAccumulator(files) : null;
+    setState({
+      consoleEntries: [],
+      errorMessage: null,
+      highlightedSource: null,
+      missionVerification: buildEmptyVerification(activeMissionId),
+    });
     workerController?.run(
       files,
       'main.py',
@@ -680,10 +886,18 @@ export const useSimulatorStore = create<SimulatorStoreState>((setState, getState
 
   updateFileContent: (name, content) => {
     workspaceTouched = true;
-    const files = getState().files.map((f) =>
-      f.name === name ? { ...f, content } : f
-    );
-    setState({ files });
+    const prev = getState();
+    const files = prev.files.map((f) => (f.name === name ? { ...f, content } : f));
+    if (prev.activeMissionId && prev.learningMode === 'challenge') {
+      const nextDrafts = {
+        ...prev.missionDrafts,
+        [prev.activeMissionId]: files.map((f) => ({ ...f })),
+      };
+      setState({ files, missionDrafts: nextDrafts });
+      schedulePersistMissionDrafts(nextDrafts);
+    } else {
+      setState({ files });
+    }
     const { projectName, activeFileName, hardwareConfig, arenaId, arenaScene, physicsMode } = getState();
     schedulePersistWorkspace(projectName, files, activeFileName, hardwareConfig, arenaId, arenaScene, physicsMode);
   },
@@ -695,11 +909,20 @@ export const useSimulatorStore = create<SimulatorStoreState>((setState, getState
     if (!clean.endsWith('.py')) clean += '.py';
     if (!/^[a-zA-Z_][a-zA-Z0-9_]*\.py$/.test(clean)) return false;
 
-    const existing = getState().files;
-    if (existing.some((f) => f.name === clean)) return false;
+    const prev = getState();
+    if (prev.files.some((f) => f.name === clean)) return false;
 
-    const files = [...existing, { name: clean, content: initialContent }];
-    setState({ files, activeFileName: clean });
+    const files = [...prev.files, { name: clean, content: initialContent }];
+    if (prev.activeMissionId && prev.learningMode === 'challenge') {
+      const nextDrafts = {
+        ...prev.missionDrafts,
+        [prev.activeMissionId]: files.map((f) => ({ ...f })),
+      };
+      setState({ files, activeFileName: clean, missionDrafts: nextDrafts });
+      schedulePersistMissionDrafts(nextDrafts);
+    } else {
+      setState({ files, activeFileName: clean });
+    }
     const { projectName, hardwareConfig, arenaId, arenaScene, physicsMode } = getState();
     schedulePersistWorkspace(projectName, files, clean, hardwareConfig, arenaId, arenaScene, physicsMode);
     return true;
@@ -711,14 +934,21 @@ export const useSimulatorStore = create<SimulatorStoreState>((setState, getState
     let clean = rawNewName.trim().replace(/^\/+/, '');
     if (!clean.endsWith('.py')) clean += '.py';
     if (!/^[a-zA-Z_][a-zA-Z0-9_]*\.py$/.test(clean)) return false;
-    const existing = getState().files;
-    if (existing.some((f) => f.name === clean)) return false;
+    const prev = getState();
+    if (prev.files.some((f) => f.name === clean)) return false;
 
-    const files = existing.map((f) =>
-      f.name === oldName ? { ...f, name: clean } : f
-    );
-    const activeFileName = getState().activeFileName === oldName ? clean : getState().activeFileName;
-    setState({ files, activeFileName });
+    const files = prev.files.map((f) => (f.name === oldName ? { ...f, name: clean } : f));
+    const activeFileName = prev.activeFileName === oldName ? clean : prev.activeFileName;
+    if (prev.activeMissionId && prev.learningMode === 'challenge') {
+      const nextDrafts = {
+        ...prev.missionDrafts,
+        [prev.activeMissionId]: files.map((f) => ({ ...f })),
+      };
+      setState({ files, activeFileName, missionDrafts: nextDrafts });
+      schedulePersistMissionDrafts(nextDrafts);
+    } else {
+      setState({ files, activeFileName });
+    }
     const { projectName, hardwareConfig, arenaId, arenaScene, physicsMode } = getState();
     schedulePersistWorkspace(projectName, files, activeFileName, hardwareConfig, arenaId, arenaScene, physicsMode);
     return true;
@@ -727,19 +957,38 @@ export const useSimulatorStore = create<SimulatorStoreState>((setState, getState
   deleteFile: (name) => {
     workspaceTouched = true;
     if (name === 'main.py') return;
-    const files = getState().files.filter((f) => f.name !== name);
-    const activeFileName =
-      getState().activeFileName === name ? 'main.py' : getState().activeFileName;
-    setState({ files, activeFileName });
+    const prev = getState();
+    const files = prev.files.filter((f) => f.name !== name);
+    const activeFileName = prev.activeFileName === name ? 'main.py' : prev.activeFileName;
+    if (prev.activeMissionId && prev.learningMode === 'challenge') {
+      const nextDrafts = {
+        ...prev.missionDrafts,
+        [prev.activeMissionId]: files.map((f) => ({ ...f })),
+      };
+      setState({ files, activeFileName, missionDrafts: nextDrafts });
+      schedulePersistMissionDrafts(nextDrafts);
+    } else {
+      setState({ files, activeFileName });
+    }
     const { projectName, hardwareConfig, arenaId, arenaScene, physicsMode } = getState();
     schedulePersistWorkspace(projectName, files, activeFileName, hardwareConfig, arenaId, arenaScene, physicsMode);
   },
 
-  loadStarterProject: (starterId, autoRun = false) => {
+  loadStarterProject: (starterId, autoRun = false, mode: LearningMode = 'challenge') => {
     workspaceTouched = true;
     const starter = PHASE1_STARTER_PROJECTS.find((s) => s.id === starterId);
     if (!starter) return;
-    const files = starter.files.map((f) => ({ ...f }));
+
+    const challenge = getMissionChallenge(starterId);
+    const existingDraft = getState().missionDrafts[starterId];
+    const sourceFiles =
+      mode === 'challenge' && challenge
+        ? existingDraft && existingDraft.length > 0
+          ? existingDraft
+          : challenge.challengeFiles
+        : starter.files;
+    const files = sourceFiles.map((f) => ({ ...f }));
+
     const nextArenaId = starter.recommendedArenaId ?? getState().arenaId;
     const nextScene = starter.recommendedArenaId
       ? getArenaPresetById(nextArenaId)
@@ -747,10 +996,18 @@ export const useSimulatorStore = create<SimulatorStoreState>((setState, getState
     const nextSensorSource: SensorSourceMode = starter.recommendedArenaId
       ? 'live_arena'
       : getState().sensorSourceMode;
+
+    missionRunAcc = null;
+    missionPassedInCurrentRun = false;
+
     setState({
       projectName: starter.title,
       files,
       activeFileName: files[0].name,
+      activeMissionId: starter.id,
+      learningMode: mode,
+      hintsRevealedCount: 0,
+      missionVerification: buildEmptyVerification(starter.id),
       arenaId: nextArenaId,
       arenaScene: nextScene,
       arenaUndoStack: starter.recommendedArenaId ? [] : getState().arenaUndoStack,
@@ -761,7 +1018,6 @@ export const useSimulatorStore = create<SimulatorStoreState>((setState, getState
       highlightedSource: null,
     });
     if (autoRun) {
-      // Atomic single stop -> run passing the new arenaScene & files directly (zero setTimeout race!)
       if (starter.recommendedArenaId) {
         workerController?.setSensorSourceMode('live_arena');
       }
@@ -769,11 +1025,116 @@ export const useSimulatorStore = create<SimulatorStoreState>((setState, getState
     } else if (starter.recommendedArenaId) {
       workerController?.setArenaScene(nextScene);
       workerController?.setSensorSourceMode('live_arena');
+      getState().stop();
     } else {
       getState().stop();
     }
     const { hardwareConfig, physicsMode } = getState();
     schedulePersistWorkspace(starter.title, files, files[0].name, hardwareConfig, nextArenaId, nextScene, physicsMode);
+  },
+
+  setLearningMode: (mode) => {
+    const state = getState();
+    if (!state.activeMissionId || state.learningMode === mode) {
+      setState({ learningMode: mode });
+      return;
+    }
+    const mission = GUIDED_MISSIONS.find((m) => m.id === state.activeMissionId);
+    const challenge = getMissionChallenge(state.activeMissionId);
+    if (!mission || !challenge) return;
+
+    getState().stop();
+    missionRunAcc = null;
+    missionPassedInCurrentRun = false;
+
+    let nextDrafts = state.missionDrafts;
+    if (state.learningMode === 'challenge' && mode === 'solution') {
+      // Snapshot student's Challenge code safely before revealing full Solution!
+      nextDrafts = {
+        ...state.missionDrafts,
+        [state.activeMissionId]: state.files.map((f) => ({ ...f })),
+      };
+      schedulePersistMissionDrafts(nextDrafts);
+    }
+
+    const targetFiles =
+      mode === 'solution'
+        ? mission.files.map((f) => ({ ...f }))
+        : (nextDrafts[state.activeMissionId] ?? challenge.challengeFiles).map((f) => ({ ...f }));
+
+    setState({
+      learningMode: mode,
+      missionDrafts: nextDrafts,
+      files: targetFiles,
+      activeFileName: targetFiles[0]?.name ?? 'main.py',
+      missionVerification: buildEmptyVerification(state.activeMissionId),
+      consoleEntries: [],
+      errorMessage: null,
+      highlightedSource: null,
+    });
+    const { projectName, hardwareConfig, arenaId, arenaScene, physicsMode } = getState();
+    schedulePersistWorkspace(
+      projectName,
+      targetFiles,
+      targetFiles[0]?.name ?? 'main.py',
+      hardwareConfig,
+      arenaId,
+      arenaScene,
+      physicsMode
+    );
+  },
+
+  revealNextHint: () => {
+    setState((s) => ({
+      hintsRevealedCount: Math.min(3, s.hintsRevealedCount + 1),
+    }));
+  },
+
+  resetMissionStarterCode: () => {
+    const state = getState();
+    if (!state.activeMissionId) return;
+    const challenge = getMissionChallenge(state.activeMissionId);
+    if (!challenge) return;
+
+    getState().stop();
+    missionRunAcc = null;
+    missionPassedInCurrentRun = false;
+
+    const nextDrafts = { ...state.missionDrafts };
+    delete nextDrafts[state.activeMissionId];
+    schedulePersistMissionDrafts(nextDrafts);
+
+    const files = challenge.challengeFiles.map((f) => ({ ...f }));
+    setState({
+      learningMode: 'challenge',
+      missionDrafts: nextDrafts,
+      files,
+      activeFileName: files[0]?.name ?? 'main.py',
+      missionVerification: buildEmptyVerification(state.activeMissionId),
+      consoleEntries: [],
+      errorMessage: null,
+      highlightedSource: null,
+    });
+    const { projectName, hardwareConfig, arenaId, arenaScene, physicsMode } = getState();
+    schedulePersistWorkspace(
+      projectName,
+      files,
+      files[0]?.name ?? 'main.py',
+      hardwareConfig,
+      arenaId,
+      arenaScene,
+      physicsMode
+    );
+  },
+
+  exitActiveMission: () => {
+    missionRunAcc = null;
+    missionPassedInCurrentRun = false;
+    setState({
+      activeMissionId: null,
+      missionVerification: null,
+      hintsRevealedCount: 0,
+    });
   },
 
   loadSnippetProject: async (title, code, options) => {
@@ -799,10 +1160,16 @@ export const useSimulatorStore = create<SimulatorStoreState>((setState, getState
       ? 'live_arena'
       : getState().sensorSourceMode;
 
+    missionRunAcc = null;
+    missionPassedInCurrentRun = false;
+
     setState({
       projectName: title,
       files,
       activeFileName: 'main.py',
+      activeMissionId: null,
+      missionVerification: null,
+      hintsRevealedCount: 0,
       arenaId: nextArenaId,
       arenaScene: nextScene,
       arenaUndoStack: options?.arenaId ? [] : getState().arenaUndoStack,
@@ -846,13 +1213,23 @@ export const useSimulatorStore = create<SimulatorStoreState>((setState, getState
       if (mission) {
         deepLinkOverrodeWorkspace = true;
         workspaceTouched = true;
-        const files = mission.files.map((f) => ({ ...f }));
+        const resolvedMode: LearningMode = link.mode ?? 'challenge';
+        const challenge = getMissionChallenge(mission.id);
+        const files = (
+          resolvedMode === 'challenge' && challenge ? challenge.challengeFiles : mission.files
+        ).map((f) => ({ ...f }));
         const targetArenaId = link.arenaId ?? mission.recommendedArenaId ?? getState().arenaId;
         const targetScene = getArenaPresetById(targetArenaId);
+        missionRunAcc = null;
+        missionPassedInCurrentRun = false;
         setState({
           projectName: mission.title,
           files,
           activeFileName: files[0].name,
+          activeMissionId: mission.id,
+          learningMode: resolvedMode,
+          hintsRevealedCount: 0,
+          missionVerification: buildEmptyVerification(mission.id),
           arenaId: targetArenaId,
           arenaScene: targetScene,
           arenaUndoStack: [],
@@ -864,7 +1241,10 @@ export const useSimulatorStore = create<SimulatorStoreState>((setState, getState
         });
         workerController?.setArenaScene(targetScene);
         workerController?.setSensorSourceMode('live_arena');
-        notices.push(`Loaded Mission ${mission.number}: ${mission.title.replace(/^\d+\.\s*/, '')}.`);
+        const modeLabel = resolvedMode === 'challenge' ? 'Challenge Mode' : 'Full Solution';
+        notices.push(
+          `Loaded Mission ${mission.number} (${modeLabel}): ${mission.title.replace(/^\d+\.\s*/, '')}.`
+        );
       }
     } else if (link.arenaId) {
       workspaceTouched = true;
@@ -932,10 +1312,15 @@ export const useSimulatorStore = create<SimulatorStoreState>((setState, getState
     if (!proj) return;
     getState().stop();
     const files = proj.files.map((f) => ({ ...f }));
+    missionRunAcc = null;
+    missionPassedInCurrentRun = false;
     setState({
       projectName: proj.name,
       files,
       activeFileName: files[0]?.name ?? 'main.py',
+      activeMissionId: null,
+      missionVerification: null,
+      hintsRevealedCount: 0,
       consoleEntries: [],
       errorMessage: null,
       highlightedSource: null,

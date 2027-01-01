@@ -1,8 +1,8 @@
-# User Guide — DFRobot Maqueen Lite Digital Twin *(v1.1)*
+# User Guide — DFRobot Maqueen Lite Digital Twin *(v1.2)*
 
-> **Status:** **v1.1 Release** (Adds **Paper Lab Light Default & Night Lab Dark Theme**, **Minimal 2-Choice Welcome Splash**, **Unified `Learn ▾` & `Project ▾` Menus**, **Interactive Hardware & MicroPython 101 Explorer**, **Tour 101 & User-Triggered Workbench 102 Power-Tools Tour**, **Calm Collapsible Workspace (`Edit Arena`, Hardware & Console toggles)**, **Hover Tooltips**, and **Permanent Book/QR Deep-Link URLs** with automatic draft backup).  
+> **Status:** **v1.2 Release** (Adds **Challenge Mode by Default**, `# TODO:` Starter Scaffolds & **3-Tier Progressive Hints** for all 17 Missions, **Safe Per-Mission Draft Preservation** across `Challenge` ↔ `Solution`, and **Live Automated Hardware/Physics Goal Verification** on top of the calm v1.1 studio workbench).  
 > **Audience:** Students, parents, and educators using the simulator for hands-on MicroPython robotics experiments.  
-> **Last updated:** 2026-12-31
+> **Last updated:** 2027-01-01
 
 ---
 
@@ -30,7 +30,7 @@ The workbench opens in a **spacious 2-pane desktop layout** (Code + Console on t
   - **`Reset`:** Resets virtual time, robot pose, LEDs, motors, and sensor test values to defaults without erasing your code or hardware configuration.
 - **Speed Selector (`0.25×`, `0.5×`, `1×`, `2×`, `4×`):** Slow down fast maneuvers to study sensor decisions, or fast-forward long tracks.
 - **Virtual Clock (`00:00.000`) & Status Pill (`Ready` / `Running` / `Paused` / `Stopped` / `Error`):** Shows exact simulated time synchronized with `sleep()` and `running_time()`.
-- **`Missions`:** Opens the **Guided MicroPython Missions** catalog (`17` runnable missions organized by category) with each mission's Goal, Hardware Used, Expected Behavior, What to Observe, a **Copy QR Link (`?m=...`)** button, plus 1-click **Load Code** or **Load & Run**.
+- **`Missions`:** Opens the **Guided MicroPython Missions** catalog (`17` missions with completion counter & green `✓` badges). Clicking **`Start Challenge`** loads the mission in **Challenge Mode** (default!) with `# TODO:` starter code, 3-tier hints, and live goal checkmarks; **`Run Solution`** runs the full working reference program, and **`QR Link (?m=…)` / `Solution Link`** copies permanent deep-links.
 - **`Learn ▾` Menu (Always Accessible for New & Returning Users):**
   - **Hardware & MicroPython 101 Explorer:** Interactive clickable diagrams of **BBC micro:bit V2 ("The Brain")** and **DFRobot Maqueen Lite 4.2 ("The Body")** + **MicroPython Quick Reference** cheat sheet — click any component for a plain-English explanation and 1-click **"Try in Simulator"** live snippet.
   - **Guided Tour 101 (6 Steps):** Quick 60-second spotlight overview of the main panes.
@@ -42,7 +42,12 @@ The workbench opens in a **spacious 2-pane desktop layout** (Code + Console on t
 - **Theme Switcher (`☾` / `☀`):** Switch anytime between **`Paper Lab` (Light, default)** — a calm warm-linen architectural desk theme — and **`Night Lab` (Dark)**, remembered in your browser.
 - **Speaker Mute Toggle (far right):** Mutes or unmutes synthesized sound from both the micro:bit V2 speaker and Maqueen `P0` buzzer. *(Hover over any button in the app for a quick plain-English description!)*
 
-### B. Left Pane — Multi-File Python Editor & Live Inspector Drawer
+### B. Left Pane — Mission Companion Strip *(v1.2)*, Multi-File Editor & Live Inspector
+- **Mission Companion Strip (Shown When a Guided Mission Is Active):**
+  - **Goals Checklist (`Goals 0/3` → `3/3 ✓`):** Live checkmarks verified against real simulated motors, LEDs, buzzer, servos, sensors, and 2D Arena physics — *any* valid MicroPython solution (using `maqueen.py` OR raw `i2c.write`/GPIO) passes!
+  - **Progressive 3-Tier Hints (`Hints 0/3`):** Unlock hints one step at a time when stuck (*Hint 1: Concept → Hint 2: MicroPython API → Hint 3: Code Structure*).
+  - **Safe `Challenge` ↔ `Solution` Toggle:** Peeking at the full working **Solution** shows a gentle confirmation and keeps your own Challenge code saved per mission in your browser — switching back to **`Challenge`** restores your exact typed code untouched! Use **`Reset Starter`** anytime for a fresh `# TODO:` slate.
+  - **Completion Banner:** Turning all goals green shows **`Mission Complete!`** with a 1-click **`Next: M…`** shortcut and saves a green **`✓`** beside that mission in **`Missions`**.
 - **Code Editor (Top):**
   - **File Tabs (`main.py` + `+ New Module`):** `main.py` is the entry file. Click **`+ New Module`** to create your own reusable Python libraries (e.g., `my_drive.py`) and use standard `import my_drive`. Creating `maqueen.py` cleanly overrides the built-in library with an amber **`custom`** badge.
   - **Live Line Highlighting:** Highlights the executing line in blue, the paused/single-step line in amber, and flashes green when you jump from a hardware log!
@@ -241,6 +246,6 @@ You can link directly to any mission, arena, physics mode, Hardware 101 section,
 | `&learn=microbit\|maqueen\|python` | `?learn=maqueen` | Opens the **Hardware & MicroPython 101 Explorer** straight to that tab. |
 | `?tour=1` | `?tour=1` | Launches the **6-Step Interactive Spotlight Tour** immediately. |
 | `&autorun=1` | `?m=5&autorun=1` | Automatically starts running the mission as soon as MicroPython WASM boots. |
-| `&mode=challenge\|solution` | `?m=9&mode=challenge` | Forward-compatible learning-mode hook reserved for upcoming **v1.2 Challenge Mode**. |
+| `&mode=challenge\|solution` | `?m=9` (default Challenge) or `?m=9&mode=solution` | Selects **Challenge Mode** (`# TODO:` starter + hints, default for `?m=…`) or **Full Solution Mode** (`&mode=solution`). |
 
 > **Draft Safety Guarantee:** If you open a `?m=...` link (or click **"Try in Simulator"** in Hardware 101) while you have unsaved custom code in the editor, the simulator automatically preserves your previous code under **`Saved → Auto-Backup: Previous Draft`** so your work is never lost!

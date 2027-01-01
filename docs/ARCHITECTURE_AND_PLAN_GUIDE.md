@@ -166,9 +166,18 @@ We build in clear, usable milestones — at the end of every phase, you get a re
 
 ---
 
+### [x] v1.2 — Active Learning Engine: Challenge Mode (Default), 3-Tier Hints & Live Goal Checks *(Complete)*
+**What it gives you:** Turns all 17 missions into an interactive, self-checking robotics course where students actively write and test their own Python instead of just clicking Run on pre-finished code!
+- **Challenge Mode by Default (All 17 Missions):** Selecting any mission (or scanning a book QR link like `?m=9`) loads clean `# TODO:` starter code instead of spoiling the answer up front. (Initial landing still opens a ready-to-run starter so pressing **Run** works immediately on visit #1!)
+- **Progressive 3-Tier Hints (`Hints 0/3`):** Stuck learners unlock one nudge at a time (*Concept → Exact MicroPython API → Code Structure*) inside a scrollable inline drawer right above the editor.
+- **Safe `Challenge` ↔ `Solution` Toggle:** Anyone can peek at the full working reference solution anytime (with a gentle 1-click confirmation), while their own typed Challenge code stays safely saved per mission in the browser so switching back restores every line untouched.
+- **Live Automated Goal Verification (`Goals 0/3` → `3/3 ✓`):** Real-time checkmarks verify actual simulated hardware and 2D Arena outcomes (headlights, RGB LEDs, buzzer, servo sweep, raw I2C packets, line tracking, ultrasonic braking, obstacle avoidance, and corridor maze navigation) — rewarding *any* valid MicroPython approach! Completed missions earn green **`✓`** badges in `Missions` and a 1-click **`Next Mission →`** banner.
+
+---
+
 ## 6. How We Keep Quality High
 
 Every time we finish a phase (and before starting the next), we verify our simulator three ways:
-1. **Automated Hardware, Mission & `.hex` Checks (`62` passing tests today):** Fast tests that run real MicroPython code automatically in ~1.7 seconds to verify motors, lights, sensors, IR decoding, pin conflicts, physics kinematics, all 17 guided missions, all 15 Learn 101 & Live Preview snippets, deep-link parsing & draft protection, live mid-run arena editing, multi-file source-line attribution, telemetry recording, real `.hex` filesystem round-tripping, and exact repeatability.
+1. **Automated Hardware, Mission & `.hex` Checks (`69` passing tests today):** Fast tests that run real MicroPython code automatically in ~1.8 seconds to verify motors, lights, sensors, IR decoding, pin conflicts, physics kinematics, all 17 Full Solutions (100% goals passing) + all 17 Challenge Scaffolds (zero errors, zero false passes), all 15 Learn 101 & Live Preview snippets, deep-link parsing & draft protection, live mid-run arena editing, multi-file source-line attribution, telemetry recording, real `.hex` filesystem round-tripping, and exact repeatability.
 2. **Live Browser Walkthroughs:** We run the real app in a browser after every milestone to confirm buttons, visual indicators, audio, and error handling work smoothly with zero browser errors.
 3. **Technical Progress Journal:** Every engineering lesson and bug we catch along the way is recorded in [BUILD_PROGRESS_AND_LEARNING_LOG.md](./BUILD_PROGRESS_AND_LEARNING_LOG.md).

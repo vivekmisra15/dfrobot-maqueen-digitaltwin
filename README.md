@@ -1,8 +1,8 @@
 # DFRobot Maqueen Lite Digital Twin
 
-[![Live Demo](https://img.shields.io/badge/Live%20Simulator-v1.1%20on%20GitHub%20Pages-10b981.svg)](https://vivekmisra15.github.io/dfrobot-maqueen-digitaltwin/)
+[![Live Demo](https://img.shields.io/badge/Live%20Simulator-v1.2%20on%20GitHub%20Pages-10b981.svg)](https://vivekmisra15.github.io/dfrobot-maqueen-digitaltwin/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](./LICENSE)
-[![Tests](https://img.shields.io/badge/Vitest-62%20passing-brightgreen.svg)](#development--testing)
+[![Tests](https://img.shields.io/badge/Vitest-69%20passing-brightgreen.svg)](#development--testing)
 [![Runtime](https://img.shields.io/badge/Runtime-MicroPython%20WASM-0ea5e9.svg)](#architecture)
 [![Hardware](https://img.shields.io/badge/Target-micro%3Abit%20V2%20%2B%20Maqueen%20Lite%204.2-e11d48.svg)](#hardware-modeled)
 
@@ -45,7 +45,8 @@ Write genuine MicroPython in the browser, watch every onboard LED, motor, servo,
 - **Shareable & Book QR Deep-Links:** Link directly to any mission (`?m=9`), arena (`&a=curved-line-track`), physics preset (`&physics=realistic`), or 101 guide (`?learn=maqueen`) with automatic non-destructive backup of any unsaved student draft.
 - **Single-Step Debugger (`Step`):** Line-by-line execution with amber active-line highlighting, automatic tab-following across multi-file imports, and clickable `file:line` jump links in the **I2C** and **Events** monitors.
 - **Live Telemetry Strip Charts (`Charts` Tab):** Real-time SVG graphs comparing Left/Right Motor Commanded PWM vs. Actual Wheel Speed alongside HC-SR04 distance and `P13`/`P14` line triggers.
-- **17 Guided MicroPython Missions (`Missions`):** Structured learning briefings with 1-click **Copy QR Link** buttons covering every core sensor, actuator, and autonomous algorithm — all verified by automated tests.
+- **Challenge Mode (Default) + 3-Tier Hints & Live Goal Verification:** Every one of the **17 Guided Missions** opens in **Challenge Mode** with `# TODO:` starter code, progressive 3-tier hints (*Concept → MicroPython API → Structure*), safe **`Challenge` ↔ `Solution`** switching (preserving student drafts per mission!), and live real-time hardware/physics goal checkmarks.
+- **17 Guided MicroPython Missions (`Missions`):** Structured learning briefings with completion checkmarks (`✓`), **QR Link (`?m=…`)** and **Solution Link (`?m=…&mode=solution`)** buttons — all verified by automated 17×2 tests.
 - **In-App Compatibility Matrix (`Compat`):** Transparent breakdown of full support, physical approximations, and documented simulation limits.
 
 ---

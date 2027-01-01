@@ -108,6 +108,15 @@
 
 ---
 
+## 12. Active Learning Over Passive Demos *(Added in v1.2)*
+**Rule:** Default guided missions to scaffolded **Challenge Mode** with progressive hints and outcome-based verification, while keeping full solutions safely accessible without ever losing student drafts.
+
+- **In plain English:** Clicking Run on finished code creates an "illusion of competence" — writing even 5 lines of logic yourself builds lasting understanding. Every mission starts in **Challenge Mode** (`# TODO:` starter + 3-tier hints + live green goal checkmarks), verifies real physical/hardware outcomes rather than rigid code string matching, and preserves each student's typed Challenge code per mission whenever they peek at **Solution** mode.
+- **What we NEVER do:** Grade students with brittle regex/string checks on their Python source, lock teachers/learners out of viewing reference solutions, or wipe student edits when toggling between Challenge and Solution.
+- **How we enforce it:** Pure DOM-free `MissionVerifier` checking actual `SimulationSnapshot` + `I2C` + `Audio` + `Arena` outcomes, IndexedDB `missionDrafts` per mission, and automated 17×2 Vitest tests proving all 17 Solutions pass 100% of goals while all 17 untouched Challenge scaffolds never falsely pass.
+
+---
+
 ## Revision History
 
 | Date | Phase | Summary of Changes |
@@ -116,4 +125,5 @@
 | 2026-12-28 | Pre-Phase 0 | Clarified raw `microbit`-only execution (no `maqueen.py` required) and promoted multi-file custom student library imports into MVP (ADR-010). |
 | 2026-12-29 | Phase 3 | Removed personal name references for general student/educator use; validated Principles #1–#10 across Phases 1–3 (`44 / 44` automated tests passing). |
 | 2026-12-30 | Phase 5 (v1.0) | Completed all 5 phases honoring all 10 principles (`53 / 53` automated tests passing, offline `.hex` export verified round-trip, in-app Compatibility Matrix & 17 guided missions live). |
-| 2026-12-31 | v1.1 | Added Principle #11 (Gentle First 10 Seconds & Non-Destructive Deep-Links) with interactive onboarding, micro:bit & Maqueen 101 explorer, and permanent QR deep-links (`62 / 62` automated tests passing). |
+| 2026-12-31 | v1.1 | Added Principle #11 (Calm Progressive Disclosure, First-10-Seconds Clarity & Non-Destructive Deep-Links) with Paper Lab/Night Lab themes, Hardware 101, Tours 101/102, dynamic-resize Hardware drawer & QR deep-links (`62 / 62` tests passing). |
+| 2027-01-01 | v1.2 | Added Principle #12 (Active Learning Over Passive Demos) with Challenge Mode default, 3-tier progressive hints, safe per-mission draft preservation & live outcome-based goal verification (`69 / 69` tests passing). |

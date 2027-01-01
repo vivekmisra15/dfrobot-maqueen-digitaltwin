@@ -57,6 +57,7 @@ export interface SimulationEngineOptions {
   onConsole?: (entries: ConsoleEntry[]) => void;
   onAudio?: (command: AudioCommand) => void;
   onStatus?: (status: RunStatus, errorMessage?: string) => void;
+  onVirtualTick?: (simTimeMs: number) => void;
 }
 
 /**
@@ -183,6 +184,7 @@ export class SimulationEngine {
         this.stepPhysicsAndSensors(dtUs);
         this.microbit.tick(dtUs, simTimeUs);
         this.maqueen.tick(simTimeUs);
+        this.options.onVirtualTick?.(Math.floor(simTimeUs / 1000));
       },
       onPausedPoll: (simTimeUs) => {
         this.syncLiveControlSlots();

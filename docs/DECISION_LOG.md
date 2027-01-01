@@ -3,7 +3,7 @@
 > **What this document is:** A chronological record of every major architectural, hardware, and product decision made during the DFRobot Maqueen Lite Digital Twin project — including **what we chose**, **what else we considered**, **why we chose it**, and **what could make us revisit it**.
 >
 > **Living document:** A new entry is added whenever a key decision is made, revised, or validated by a technical spike.  
-> **Last updated:** 2026-12-31 (v1.1 Release — ADR-001 through ADR-020)
+> **Last updated:** 2027-01-01 (v1.2 Release — ADR-001 through ADR-022)
 
 ---
 
@@ -30,7 +30,9 @@
 | [ADR-017](#adr-017-same-line-statement-hooks-for-single-step-debugging-finally-unwind-budget--offline-v2-hex-export) | 2026-12-30 | Phase 5 Debugger & Export: 3-Tier Same-Line Statement Instrumentation with `finally:` Unwind Budget & Offline `@microbit/microbit-fs` V2 `.hex` Bundling | Accepted | Phase 5 |
 | [ADR-018](#adr-018-minimal-2-choice-welcome-splash-learn--menu-tour-101--102--hardware-101-explorer) | 2026-12-31 | v1.1 Onboarding & Learn 101: Minimal 2-Choice Splash, Unified `Learn ▾` Menu, Beginner Tour 101 + Optional Power-Tools Tour 102 & Interactive SVG Board Explorers | Accepted | v1.1 |
 | [ADR-019](#adr-019-permanent-book-qr-deep-link-url-contract--non-destructive-draft-auto-backup) | 2026-12-31 | v1.1 Book Companion Contract: Compact QR-Friendly Deep-Links (`?m=9`, `?learn=maqueen`) with Forward-Compatible `mode=` Hook & Non-Destructive Auto-Backup | Accepted | v1.1 |
-| [ADR-020](#adr-020-dual-theme-paper-lab--night-lab-css-token-architecture--progressive-disclosure-workbench) | 2026-12-31 | v1.1 Calm Studio UX: Scoped Tailwind v4 `Paper Lab` (Light Default) / `Night Lab` (Dark) Theme System, Collapsed `Edit Arena` & Collapsible Panels | Accepted | v1.1 |
+| [ADR-020](#adr-020-dual-theme-paper-lab--night-lab-css-token-architecture--progressive-disclosure-workbench) | 2026-12-31 | v1.1 Calm Studio UX: Scoped Tailwind v4 `Paper Lab` (Light Default) / `Night Lab` (Dark) Theme System, Collapsed `Edit Arena` & Dynamic-Resize Hardware Drawer | Accepted | v1.1 |
+| [ADR-021](#adr-021-challenge-mode-default-3-tier-progressive-hints--per-mission-draft-preservation) | 2027-01-01 | v1.2 Active Learning: Challenge Mode Default on Missions & Deep-Links, 3-Tier Hints, Safe 1-Click Solution Peek & Per-Mission IndexedDB Drafts | Accepted | v1.2 |
+| [ADR-022](#adr-022-outcome-based-headless-mission-verification-engine-missionverifier) | 2027-01-01 | v1.2 Live Verification: DOM-Free `MissionVerifier` Evaluating Observable Hardware/Physics/Audio/I2C Outcomes (Verified 17×2 in Vitest) | Accepted | v1.2 |
 
 ---
 
@@ -290,6 +292,26 @@
   2. **Progressive Disclosure, Smart Dynamic-Resize Hardware Push-Drawer & Hover Tooltips (`App.tsx`, `ArenaViewport.tsx`, `ConsoleAndLogsPanel.tsx`, `Tooltip.tsx`):** Consolidate top bar to calm controls (`Missions`, `Learn ▾`, `Project ▾`, Hardware toggle, Theme toggle, Mute), hide Arena Builder behind **`Edit Arena`** by default, default to a spacious **2-pane Code + Arena layout** where the Hardware Dashboard glides in smoothly as a side-by-side push-drawer (`w-0` ↔ `356px`, dynamically resizing Code & Arena via `ResizeObserver` so nothing is ever covered; peeks ~2.6 s once on first visit with hover-cancels-tuck, then tucks into a slim right-edge `◀ Hardware` tab with live LED/motor/audio dots), auto-open the drawer for board-interactive missions (`1`, `4`, `12` → `IR & Config`, `16`) and micro:bit 101 snippets, and wrap buttons in viewport-clamped `<Tooltip>` descriptions.
 - **Alternatives Considered:** Maintaining duplicated `dark:` utility classes on hundreds of elements (rejected — prone to drift and missed panels) or bare `:root` light overrides (rejected — caught during QA because bare `:root` bled into `[data-theme="dark"]`).
 - **Trade-offs / Revisit Trigger:** Solid colored buttons use `.btn-on-solid:not(:disabled)` strictly in active states so light-mode inactive/disabled labels remain high-contrast. Dedicated student Wiki links remain parked for v1.4+.
+
+---
+
+### ADR-021: Challenge Mode Default, 3-Tier Progressive Hints & Per-Mission Draft Preservation
+- **Date:** 2027-01-01
+- **Status:** Accepted (Validated by `missionVerifier.test.ts` + live browser QA)
+- **Context:** Handing students complete working code on every mission encourages passive clicking rather than writing Python, yet locking out reference solutions frustrates learners, parents, and teachers. Moreover, initial landing on a brand-new visit should remain immediately runnable so clicking `Run` works on second #1.
+- **Decision:** Keep the fresh initial landing screen on a runnable starter project, while defaulting **all 17 Guided Missions** (from `MissionsModal` and `?m=...` QR links) to **Challenge Mode** (`challengeFiles` with `# TODO:` prompts + 3 progressive hints: *Concept → MicroPython API → Structure*). Persist student Challenge edits per mission in IndexedDB (`missionDrafts`), and allow switching to **`Solution`** anytime with a gentle inline confirmation — restoring the student's exact Challenge code untouched when switching back. Support explicit `?m=9&mode=solution` QR links for walkthrough/answer-key pages.
+- **Alternatives Considered:** Locking Solution until Hint 1 is revealed (rejected — unnecessary friction for teachers/parents) or overwriting editor code when toggling Solution (rejected — destroys student effort).
+- **Trade-offs / Revisit Trigger:** Completion records store `{ bestMode, fewestHints, passedRealistic, completedAt }`, cleanly ready for v1.3's 3-Star Mastery & Streaks without schema changes.
+
+---
+
+### ADR-022: Outcome-Based Headless Mission Verification Engine (`MissionVerifier`)
+- **Date:** 2027-01-01
+- **Status:** Accepted (Validated by `challengeModeVerification.test.ts` — 17/17 Solutions pass, 17/17 Scaffolds do not falsely pass)
+- **Context:** Checking student solutions via regex or AST comparison against reference code breaks whenever a student writes valid alternative MicroPython (e.g., raw `i2c.write(0x10, ...)` instead of `maqueen.motor_run(...)`, or different loop styles). Rapid audio/I2C pulses between UI animation frames can also be missed if verification only inspects instantaneous snapshot fields.
+- **Decision:** Build `src/sim/missions/MissionVerifier.ts` as a pure, DOM-free incremental accumulator (`MissionRunAccumulator`) fed by `SimulationSnapshot`, `recentI2C`, `recentEvents`, `telemetry`, `ConsoleEntry[]`, and `AudioCommand` (`ingestMissionAudioCommand`). Goals strictly assert observable physical/electrical behavior (motor direction, displacement, heading rotation, line polarity transitions, ultrasonic braking distance, collision-free driving, I2C register writes, LED/RGB/buzzer/servo states, and multi-file source execution).
+- **Alternatives Considered:** AST/regex code grading (rejected — violates Principle #1 "One Hardware Truth") or running a separate grading Worker (rejected — evaluating incrementally in the store/headless engine adds near-zero overhead and gives real-time live checkmarks!).
+- **Trade-offs / Revisit Trigger:** Interactive missions (`1` Buttons & `12` IR Remote) naturally require user clicks during the run; headless CI verifies them via `SAB_SLOTS.BUTTON_A_PRESSES` and `SAB_SLOTS.MAQUEEN_IR_SEQ`.
 
 ---
 
