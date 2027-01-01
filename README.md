@@ -2,7 +2,7 @@
 
 [![Live Demo](https://img.shields.io/badge/Live%20Simulator-v1.2%20on%20GitHub%20Pages-10b981.svg)](https://vivekmisra15.github.io/dfrobot-maqueen-digitaltwin/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](./LICENSE)
-[![Tests](https://img.shields.io/badge/Vitest-69%20passing-brightgreen.svg)](#development--testing)
+[![Tests](https://img.shields.io/badge/Vitest-71%20passing-brightgreen.svg)](#development--testing)
 [![Runtime](https://img.shields.io/badge/Runtime-MicroPython%20WASM-0ea5e9.svg)](#architecture)
 [![Hardware](https://img.shields.io/badge/Target-micro%3Abit%20V2%20%2B%20Maqueen%20Lite%204.2-e11d48.svg)](#hardware-modeled)
 

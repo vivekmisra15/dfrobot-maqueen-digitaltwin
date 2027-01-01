@@ -7,7 +7,10 @@ import { GUIDED_MISSIONS } from '../../src/content/starterProjects';
 import {
   createMissionRunAccumulator,
   evaluateMissionGoals,
+  ingestMissionAudioCommand,
+  ingestMissionSnapshot,
 } from '../../src/sim/missions/MissionVerifier';
+import { SimulationEngine } from '../../src/sim/SimulationEngine';
 import {
   isCustomWorkspaceFiles,
   useSimulatorStore,
@@ -97,5 +100,61 @@ describe('v1.2 Challenge Mode, Progressive Hints & Draft Safety', () => {
     const empty = evaluateMissionGoals('front-headlights', challenge.goals, acc, null);
     expect(empty.passedCount).toBe(0);
     expect(empty.allPassed).toBe(false);
+  });
+
+  it('captures fast multi-file imports via snap.executedFiles and audio via ingestMissionAudioCommand', async () => {
+    // Even a 0ms sleep helper in my_effects.py must be recorded in executedFiles!
+    const engine = new SimulationEngine({ headless: true });
+    const files = [
+      {
+        name: 'main.py',
+        content: 'import my_effects\nmy_effects.fast_helper()\n',
+      },
+      {
+        name: 'my_effects.py',
+        content: 'from microbit import display, Image\ndef fast_helper():\n    display.show(Image.HEART)\n',
+      },
+    ];
+    const res = await engine.run(files);
+    expect(res.errorMessage).toBeNull();
+    const snap = engine.getSnapshot();
+    expect(snap.executedFiles).toContain('my_effects.py');
+
+    const acc = createMissionRunAccumulator(files);
+    ingestMissionSnapshot(acc, snap);
+    expect(acc.seenSourceFiles.has('my_effects.py')).toBe(true);
+
+    ingestMissionAudioCommand(acc, {
+      source: 'microbit_speaker',
+      action: 'tone',
+      frequencyHz: 880,
+      durationMs: 120,
+      volume: 0.5,
+      simTimeMs: 10,
+    });
+    expect(acc.v2SpeakerEverPlayed).toBe(true);
+  });
+
+  it('clears missionVerification checkmarks when reset() is called', () => {
+    const store = useSimulatorStore.getState();
+    store.loadStarterProject('front-headlights', false, 'challenge');
+    useSimulatorStore.setState({
+      missionVerification: {
+        missionId: 'front-headlights',
+        goals: [
+          { id: 'hl-left', label: 'Left', passed: true },
+          { id: 'hl-right', label: 'Right', passed: true },
+          { id: 'hl-off', label: 'Off', passed: true },
+        ],
+        passedCount: 3,
+        totalCount: 3,
+        allPassed: true,
+        hadError: false,
+      },
+    });
+    expect(useSimulatorStore.getState().missionVerification?.allPassed).toBe(true);
+    useSimulatorStore.getState().reset();
+    expect(useSimulatorStore.getState().missionVerification?.allPassed).toBe(false);
+    expect(useSimulatorStore.getState().missionVerification?.passedCount).toBe(0);
   });
 });

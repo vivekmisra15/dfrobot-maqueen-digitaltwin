@@ -186,6 +186,11 @@ export function ingestMissionSnapshot(
   if (snap.activeFile) {
     acc.seenSourceFiles.add(snap.activeFile.replace(/^\/+/, ''));
   }
+  if (Array.isArray(snap.executedFiles)) {
+    for (const f of snap.executedFiles) {
+      acc.seenSourceFiles.add(f.replace(/^\/+/, ''));
+    }
+  }
 
   // Console entries
   for (const entry of consoleEntries) {

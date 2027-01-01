@@ -38,6 +38,20 @@ export function Tooltip({
     }
   }, [disabled]);
 
+  useEffect(() => {
+    if (!coords) return;
+    const dismiss = () => {
+      clearTimer();
+      setCoords(null);
+    };
+    window.addEventListener('scroll', dismiss, true);
+    window.addEventListener('keydown', dismiss);
+    return () => {
+      window.removeEventListener('scroll', dismiss, true);
+      window.removeEventListener('keydown', dismiss);
+    };
+  }, [coords]);
+
   const show = () => {
     if (disabled) return;
     clearTimer();
@@ -77,6 +91,7 @@ export function Tooltip({
       onFocus={show}
       onBlur={hide}
       onMouseDown={hide}
+      onClick={hide}
     >
       {children}
       {coords && (

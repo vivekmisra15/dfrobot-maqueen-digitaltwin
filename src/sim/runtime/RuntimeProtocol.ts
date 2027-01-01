@@ -290,6 +290,7 @@ export interface SimulationSnapshot {
   speedPercent: number;
   activeFile: string | null;
   activeLine: number | null;
+  executedFiles?: string[];
   microbit: MicrobitV2Snapshot;
   maqueen: MaqueenSnapshot;
   arena: ArenaSnapshot;

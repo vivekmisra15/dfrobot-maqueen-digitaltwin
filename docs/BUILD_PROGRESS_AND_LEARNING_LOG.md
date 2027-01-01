@@ -199,3 +199,17 @@
   - `npm test`: **`69 / 69` Vitest tests passing across 12 test suites in `1.82 s`** — including 5 unit tests (`tests/unit/missionVerifier.test.ts`) and full 17×2 headless MicroPython WASM verification (`tests/integration/challengeModeVerification.test.ts`) proving **17 / 17 Full Solutions pass 100% of goals** AND **17 / 17 Challenge Scaffolds run with 0 syntax errors and 0 false passes**.
   - `VITE_BASE_PATH=/dfrobot-maqueen-digitaltwin/ npm run build`: clean production build (`1.69 s`).
   - **Live Browser QA (`http://localhost:5173/` at `1440×900`):** Verified 8/8 checks — clean Option 1-A landing, Challenge Mode default (`M2` `# TODO:` starter, untouched run stays `0/3`), progressive 3-tier hints, gentle Solution confirmation, live `3/3` completion banner + `1/17 Completed` badge in `Missions`, student Challenge code restored cleanly, `?m=9` (Challenge) & `?m=9&mode=solution` (Solution) deep-links, crisp contrast in both **Paper Lab (Light)** and **Night Lab (Dark)**, and **0 console errors**.
+
+---
+
+### 2027-01-01 — v1.2.1 Rigorous Bug Review & Remediation
+- Completed a full line-by-line audit of all v1.1 and v1.2 runtime, persistence, verifier, onboarding, and tooltip code (`71 / 71` Vitest tests passing).
+- **7 Real Bugs Caught & Fixed:**
+  1. **`Reset` did not clear live mission checkmarks (`useSimulatorStore.ts`):** Resetting the simulator now clears `missionRunAcc`, `missionPassedInCurrentRun`, and resets `missionVerification` back to `0/N` (clearing any stale completion banner).
+  2. **Page reload lost active Mission Strip & deep-link Challenge draft race (`useSimulatorStore.ts`):** Persisted `activeMissionId` and `learningMode` in `STORAGE_KEY_WORKSPACE`, and restored any existing IndexedDB Challenge draft cleanly if a `?m=...` deep-link hydrated before `missionDrafts` loaded (never overwriting student edits).
+  3. **Audio-only final goal could miss completion (`useSimulatorStore.ts`):** `onAudio` now re-evaluates `evaluateMissionGoals` and records completion immediately when a V2 speaker or `P0` buzzer tone satisfies the final objective.
+  4. **Fast multi-file module imports missed between UI snapshots (`SimulationEngine.ts`, `RuntimeProtocol.ts`, `MissionVerifier.ts`):** Added per-run `executedFiles: string[]` tracking on `SimulationSnapshot` so even a 0 ms helper function imported from `my_effects.py` is 100% captured regardless of UI frame cadence.
+  5. **Mission 17 Goal 2 duplicated Goal 1 (`missionChallenges.ts`):** Tightened Mission 17 Goal 2 to require `acc.stoppedAfterRunning && acc.stdoutCount >= 3 && !acc.hadError`, genuinely verifying clean Stop + `finally:` handling.
+  6. **First-visit Hardware peek timer race behind modals (`App.tsx`):** Opening any modal during the 400 ms peek delay now cleanly cancels the pending peek timer and re-arms it once modals close.
+  7. **Sticky hover tooltips & narrow-header toast overlap (`Tooltip.tsx`, `App.tsx`):** Tooltips now dismiss cleanly on click, scroll, and `Escape`; floating toasts anchor at `bottom-4 right-4` so they never overlap top-bar buttons or dropdowns.
+- **Verification:** Added 2 regression tests in `tests/unit/missionVerifier.test.ts` (`71 / 71` Vitest tests passing in `1.92 s`), clean production subpath build (`1.74 s`), and live browser QA (`5 / 5` checks passed, `0` console errors).

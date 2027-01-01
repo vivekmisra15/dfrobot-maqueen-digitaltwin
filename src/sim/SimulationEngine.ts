@@ -94,6 +94,7 @@ export class SimulationEngine {
   private errorMessage: string | null = null;
   private activeFile: string | null = null;
   private activeLine: number | null = null;
+  private executedFiles = new Set<string>();
 
   private readonly events: HardwareEvent[] = [];
   private readonly maxEvents = 200;
@@ -213,6 +214,9 @@ export class SimulationEngine {
         onSourceLocation: (file, line) => {
           this.activeFile = file;
           this.activeLine = line;
+          if (file) {
+            this.executedFiles.add(file.replace(/^\/+/, ''));
+          }
         },
       },
     });
@@ -538,6 +542,7 @@ export class SimulationEngine {
     this.nextConsoleId = 1;
     this.activeFile = null;
     this.activeLine = null;
+    this.executedFiles.clear();
     this.errorMessage = null;
     this.status = 'idle';
     this.options.onStatus?.('idle');
@@ -645,6 +650,7 @@ export class SimulationEngine {
       speedPercent: this.clock.getSpeedPercent(),
       activeFile: this.activeFile,
       activeLine: this.activeLine,
+      executedFiles: Array.from(this.executedFiles),
       microbit: this.microbit.getSnapshot(),
       maqueen: this.maqueen.getSnapshot(),
       arena: this.getArenaSnapshot(),

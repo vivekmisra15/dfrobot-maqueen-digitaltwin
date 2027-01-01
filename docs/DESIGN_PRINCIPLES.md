@@ -126,4 +126,4 @@
 | 2026-12-29 | Phase 3 | Removed personal name references for general student/educator use; validated Principles #1–#10 across Phases 1–3 (`44 / 44` automated tests passing). |
 | 2026-12-30 | Phase 5 (v1.0) | Completed all 5 phases honoring all 10 principles (`53 / 53` automated tests passing, offline `.hex` export verified round-trip, in-app Compatibility Matrix & 17 guided missions live). |
 | 2026-12-31 | v1.1 | Added Principle #11 (Calm Progressive Disclosure, First-10-Seconds Clarity & Non-Destructive Deep-Links) with Paper Lab/Night Lab themes, Hardware 101, Tours 101/102, dynamic-resize Hardware drawer & QR deep-links (`62 / 62` tests passing). |
-| 2027-01-01 | v1.2 | Added Principle #12 (Active Learning Over Passive Demos) with Challenge Mode default, 3-tier progressive hints, safe per-mission draft preservation & live outcome-based goal verification (`69 / 69` tests passing). |
+| 2027-01-01 | v1.2 | Added Principle #12 (Active Learning Over Passive Demos) with Challenge Mode default, 3-tier progressive hints, safe per-mission draft preservation & live outcome-based goal verification (`71 / 71` tests passing after v1.2 bug audit). |

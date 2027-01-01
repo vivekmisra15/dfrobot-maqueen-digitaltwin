@@ -239,31 +239,39 @@ export function App() {
   hardwareDrawerOpenRef.current = hardwareDrawerOpen;
 
   useEffect(() => {
-    if (
-      peekTriggeredRef.current ||
-      hardwareDrawerOpenRef.current ||
-      showWelcome ||
-      learn101Tab !== null ||
-      activeTour !== null ||
-      showMissions ||
-      showCompat ||
-      readHwPeekSeen()
-    ) {
+    const anyOverlayOpen =
+      showWelcome || learn101Tab !== null || activeTour !== null || showMissions || showCompat;
+
+    if (anyOverlayOpen) {
+      // Cancel pending delayed peek if user opened a modal before the 400ms timer fired
+      if (peekDelayTimerRef.current) {
+        clearPeekTimers();
+        if (!readHwPeekSeen()) {
+          peekTriggeredRef.current = false;
+        }
+      }
+      return;
+    }
+
+    if (peekTriggeredRef.current || hardwareDrawerOpenRef.current || readHwPeekSeen()) {
       return;
     }
 
     peekTriggeredRef.current = true;
     peekDelayTimerRef.current = setTimeout(() => {
+      peekDelayTimerRef.current = null;
       markHwPeekSeen();
       setIsPeekingHardware(true);
       setHardwareDrawerOpen(true);
       peekCloseTimerRef.current = setTimeout(() => {
+        peekCloseTimerRef.current = null;
         setIsPeekingHardware(false);
         setHardwareDrawerOpen(false);
       }, 2600);
     }, 400);
   }, [
     activeTour,
+    clearPeekTimers,
     learn101Tab,
     showCompat,
     showMissions,
@@ -806,11 +814,11 @@ export function App() {
         </div>
       </header>
 
-      {/* Prominent floating toast anchored right below the top bar */}
+      {/* Prominent floating toast anchored cleanly at bottom-right (never overlaps header or dropdowns) */}
       {toast && (
         <div
           role="status"
-          className={`fixed right-3 top-14 z-50 flex max-w-lg items-center gap-2 rounded-lg border px-3.5 py-2.5 text-xs font-medium shadow-2xl backdrop-blur ${
+          className={`fixed bottom-4 right-4 z-50 flex max-w-lg items-center gap-2 rounded-lg border px-3.5 py-2.5 text-xs font-medium shadow-2xl backdrop-blur ${
             toast.tone === 'error'
               ? 'border-rose-500/50 bg-rose-950 text-rose-200'
               : 'border-emerald-500/40 bg-slate-900 text-emerald-300'

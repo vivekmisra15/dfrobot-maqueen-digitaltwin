@@ -825,8 +825,8 @@ finally:
       },
       {
         id: 'inf-stop',
-        label: 'Execute cleanly without errors (press Stop anytime!)',
-        check: (acc) => acc.stdoutCount >= 3 && !acc.hadError,
+        label: 'Press Stop cleanly and run finally: without errors',
+        check: (acc) => acc.stoppedAfterRunning && acc.stdoutCount >= 3 && !acc.hadError,
       },
     ],
   },
