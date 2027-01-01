@@ -1081,6 +1081,26 @@ export function App() {
               </div>
             </div>
 
+            {/* Contextual prompt to launch Interactive Hardware & MicroPython 101 Explorer */}
+            <div className="flex items-center justify-between gap-2 rounded-lg border border-sky-500/30 bg-sky-500/10 px-2.5 py-1.5 text-[11px]">
+              <div className="flex min-w-0 items-center gap-1.5 text-slate-200">
+                <GraduationCap className="h-3.5 w-3.5 shrink-0 text-sky-400" />
+                <span className="truncate">New to these pins &amp; parts?</span>
+              </div>
+              <Tooltip label="Open the interactive clickable Hardware & MicroPython 101 guide">
+                <button
+                  type="button"
+                  onClick={() => {
+                    cancelAutoTuck();
+                    setLearn101Tab(rightTab === 'microbit_sensors' ? 'microbit' : 'maqueen');
+                  }}
+                  className="btn-on-solid shrink-0 rounded-md bg-sky-600 px-2 py-0.5 text-[10px] font-semibold text-white transition hover:opacity-90"
+                >
+                  Explore 101 →
+                </button>
+              </Tooltip>
+            </div>
+
             {rightTab === 'hardware' && (
               <>
                 <MaqueenLiteBoard />

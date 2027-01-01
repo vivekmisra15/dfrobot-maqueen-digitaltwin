@@ -1,5 +1,5 @@
 import { ArrowLeft, ArrowRight, Check, Compass, X } from 'lucide-react';
-import { useCallback, useEffect, useLayoutEffect, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { WORKBENCH_TOUR_STEPS, type TourStep } from '../../content/tourSteps';
 
 interface SpotlightTourProps {
@@ -17,50 +17,54 @@ interface HighlightRect {
 }
 
 const CARD_WIDTH = 340;
-const CARD_EST_HEIGHT = 235;
-const MARGIN = 14;
+const DEFAULT_CARD_HEIGHT = 310;
+const MARGIN = 16;
+const BOTTOM_SAFE_MARGIN = 28;
 
 function computeTooltipPosition(
   rect: HighlightRect | null,
-  preferred: TourStep['preferredPlacement']
+  preferred: TourStep['preferredPlacement'],
+  cardWidth: number,
+  cardHeight: number
 ): { top: number; left: number } {
   const vw = window.innerWidth;
   const vh = window.innerHeight;
+  const maxTop = Math.max(MARGIN, vh - cardHeight - BOTTOM_SAFE_MARGIN);
 
   if (!rect) {
     return {
-      top: Math.max(MARGIN, Math.round((vh - CARD_EST_HEIGHT) / 2)),
-      left: Math.max(MARGIN, Math.round((vw - CARD_WIDTH) / 2)),
+      top: Math.max(MARGIN, Math.min(maxTop, Math.round((vh - cardHeight) / 2))),
+      left: Math.max(MARGIN, Math.round((vw - cardWidth) / 2)),
     };
   }
 
   let top = rect.top;
   let left = rect.left;
 
-  const fitsRight = rect.left + rect.width + MARGIN + CARD_WIDTH <= vw - MARGIN;
-  const fitsLeft = rect.left - MARGIN - CARD_WIDTH >= MARGIN;
-  const fitsBottom = rect.top + rect.height + MARGIN + CARD_EST_HEIGHT <= vh - MARGIN;
-  const fitsTop = rect.top - MARGIN - CARD_EST_HEIGHT >= MARGIN;
+  const fitsRight = rect.left + rect.width + MARGIN + cardWidth <= vw - MARGIN;
+  const fitsLeft = rect.left - MARGIN - cardWidth >= MARGIN;
+  const fitsBottom = rect.top + rect.height + MARGIN + cardHeight <= vh - BOTTOM_SAFE_MARGIN;
+  const fitsTop = rect.top - MARGIN - cardHeight >= MARGIN;
 
   const tryPlace = (side: TourStep['preferredPlacement']): boolean => {
     if (side === 'right' && fitsRight) {
       left = rect.left + rect.width + MARGIN;
-      top = rect.top + Math.min(24, Math.max(0, (rect.height - CARD_EST_HEIGHT) / 2));
+      top = rect.top + Math.min(24, Math.max(0, (rect.height - cardHeight) / 2));
       return true;
     }
     if (side === 'left' && fitsLeft) {
-      left = rect.left - CARD_WIDTH - MARGIN;
-      top = rect.top + Math.min(24, Math.max(0, (rect.height - CARD_EST_HEIGHT) / 2));
+      left = rect.left - cardWidth - MARGIN;
+      top = rect.top + Math.min(24, Math.max(0, (rect.height - cardHeight) / 2));
       return true;
     }
     if (side === 'bottom' && fitsBottom) {
-      left = rect.left + rect.width / 2 - CARD_WIDTH / 2;
+      left = rect.left + rect.width / 2 - cardWidth / 2;
       top = rect.top + rect.height + MARGIN;
       return true;
     }
     if (side === 'top' && fitsTop) {
-      left = rect.left + rect.width / 2 - CARD_WIDTH / 2;
-      top = rect.top - CARD_EST_HEIGHT - MARGIN;
+      left = rect.left + rect.width / 2 - cardWidth / 2;
+      top = rect.top - cardHeight - MARGIN;
       return true;
     }
     return false;
@@ -70,8 +74,8 @@ function computeTooltipPosition(
     preferred,
     'right',
     'left',
-    'bottom',
     'top',
+    'bottom',
   ];
   let placed = false;
   for (const side of order) {
@@ -82,12 +86,12 @@ function computeTooltipPosition(
   }
 
   if (!placed) {
-    left = (vw - CARD_WIDTH) / 2;
-    top = vh - CARD_EST_HEIGHT - MARGIN * 2;
+    left = (vw - cardWidth) / 2;
+    top = maxTop;
   }
 
-  left = Math.max(MARGIN, Math.min(vw - CARD_WIDTH - MARGIN, Math.round(left)));
-  top = Math.max(MARGIN, Math.min(vh - CARD_EST_HEIGHT - MARGIN, Math.round(top)));
+  left = Math.max(MARGIN, Math.min(vw - cardWidth - MARGIN, Math.round(left)));
+  top = Math.max(MARGIN, Math.min(maxTop, Math.round(top)));
   return { top, left };
 }
 
@@ -99,6 +103,11 @@ export function SpotlightTour({
 }: SpotlightTourProps) {
   const [stepIdx, setStepIdx] = useState(0);
   const [rect, setRect] = useState<HighlightRect | null>(null);
+  const [cardSize, setCardSize] = useState<{ width: number; height: number }>({
+    width: CARD_WIDTH,
+    height: DEFAULT_CARD_HEIGHT,
+  });
+  const cardRef = useRef<HTMLDivElement | null>(null);
 
   const step = steps[stepIdx] ?? steps[0];
   const isFirst = stepIdx === 0;
@@ -108,20 +117,31 @@ export function SpotlightTour({
     const el = document.querySelector<HTMLElement>(`[data-tour="${step.anchor}"]`);
     if (!el) {
       setRect(null);
-      return;
+    } else {
+      const r = el.getBoundingClientRect();
+      if (r.width <= 0 || r.height <= 0) {
+        setRect(null);
+      } else {
+        const pad = 4;
+        setRect({
+          top: Math.max(2, r.top - pad),
+          left: Math.max(2, r.left - pad),
+          width: Math.min(window.innerWidth - 4, r.width + pad * 2),
+          height: Math.min(window.innerHeight - 4, r.height + pad * 2),
+        });
+      }
     }
-    const r = el.getBoundingClientRect();
-    if (r.width <= 0 || r.height <= 0) {
-      setRect(null);
-      return;
+
+    if (cardRef.current) {
+      const cr = cardRef.current.getBoundingClientRect();
+      if (cr.width > 0 && cr.height > 0) {
+        setCardSize((prev) =>
+          Math.abs(prev.width - cr.width) > 1 || Math.abs(prev.height - cr.height) > 1
+            ? { width: Math.ceil(cr.width), height: Math.ceil(cr.height) }
+            : prev
+        );
+      }
     }
-    const pad = 4;
-    setRect({
-      top: Math.max(2, r.top - pad),
-      left: Math.max(2, r.left - pad),
-      width: Math.min(window.innerWidth - 4, r.width + pad * 2),
-      height: Math.min(window.innerHeight - 4, r.height + pad * 2),
-    });
   }, [step.anchor]);
 
   useLayoutEffect(() => {
@@ -133,7 +153,7 @@ export function SpotlightTour({
       window.removeEventListener('resize', onResize);
       window.removeEventListener('scroll', onResize, true);
     };
-  }, [measureTarget]);
+  }, [measureTarget, stepIdx]);
 
   const handleNext = useCallback(() => {
     if (isLast) {
@@ -158,7 +178,12 @@ export function SpotlightTour({
     return () => window.removeEventListener('keydown', onKey);
   }, [handleNext, handlePrev, onClose]);
 
-  const cardPos = computeTooltipPosition(rect, step.preferredPlacement);
+  const cardPos = computeTooltipPosition(
+    rect,
+    step.preferredPlacement,
+    cardSize.width,
+    cardSize.height
+  );
 
   return (
     <div
@@ -198,7 +223,8 @@ export function SpotlightTour({
       )}
 
       <div
-        className="fixed z-10 flex w-[340px] max-w-[calc(100vw-28px)] flex-col rounded-xl border border-slate-700 bg-slate-900 p-4 shadow-2xl"
+        ref={cardRef}
+        className="fixed z-10 flex max-h-[calc(100vh-32px)] w-[340px] max-w-[calc(100vw-28px)] flex-col overflow-y-auto rounded-xl border border-slate-700 bg-slate-900 p-4 shadow-2xl"
         style={{ top: cardPos.top, left: cardPos.left }}
         onClick={(e) => e.stopPropagation()}
       >

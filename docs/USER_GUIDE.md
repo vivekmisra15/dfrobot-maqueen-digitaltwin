@@ -93,7 +93,7 @@ On your first visit (after closing the Welcome splash), the Hardware Dashboard g
 - **Dynamic Side-by-Side Resize (Nothing Covered!):** Clicking **`◀ Hardware`** (or the top-bar sidebar icon) smoothly widens the Hardware pane (`356 px`) while Code & the 2D Arena dynamically resize beside it so you can see your entire track and hardware at the same time. Click **`▶`** anytime to tuck it back for extra room.
 - **Smart Auto-Open:** Loading board-interactive missions or 101 snippets (like **Mission 1: micro:bit Buttons & Display**, **Mission 4: Buzzer `P0`**, **Mission 12: NEC IR Remote** — which opens straight onto the 21-key remote!, or **micro:bit 101** snippets) automatically opens the Hardware pane side-by-side so you never miss the 5×5 LEDs or buttons.
 
-Use the 3 top switcher tabs (`Hardware`, `IR & Config`, `V2 Sensors`) to inspect and interact with every component independently of the 2D Arena. The green status dot confirms background `Worker + SAB` real-time execution is active.
+Use the 3 top switcher tabs (`Hardware`, `IR & Config`, `V2 Sensors`) to inspect and interact with every component independently of the 2D Arena — or click the inline **`Explore 101 →`** button right below the tabs anytime to open the interactive Hardware & MicroPython 101 guide directly to the board you're inspecting! The green status dot confirms background `Worker + SAB` real-time execution is active.
 
 #### 1. `Hardware` Tab — Maqueen Lite 4.2 (`ROB0148`) + BBC micro:bit V2
 - **Maqueen Lite 4.2 Card:**
