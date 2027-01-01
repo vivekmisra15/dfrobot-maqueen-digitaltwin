@@ -8,6 +8,7 @@ import {
   Compass,
   Cpu,
   Download,
+  Flame,
   FolderOpen,
   GraduationCap,
   Layers,
@@ -20,16 +21,23 @@ import {
   ShieldCheck,
   Sparkles,
   Square,
+  Star,
   StepForward,
   Sun,
+  Trophy,
   Volume2,
   VolumeX,
   X,
 } from 'lucide-react';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { LIVE_PREVIEW_SNIPPET, type HardwareHotspot } from './content/learn101Content';
 import { WORKBENCH_102_TOUR_STEPS, WORKBENCH_TOUR_STEPS } from './content/tourSteps';
 import { downloadProjectAsMicrobitHex } from './export/microbitHexExport';
+import {
+  MAX_TOTAL_STARS,
+  computeStreakSummary,
+  countTotalStars,
+} from './sim/progression/ProgressionEngine';
 import { useSimulatorStore } from './store/useSimulatorStore';
 import { Tooltip } from './ui/common/Tooltip';
 import { IRRemoteAndConfigPanel } from './ui/dashboard/IRRemoteAndConfigPanel';
@@ -42,6 +50,7 @@ import { MissionCompanionBar } from './ui/mission/MissionCompanionBar';
 import { CompatibilityModal } from './ui/modals/CompatibilityModal';
 import { Learn101Modal } from './ui/modals/Learn101Modal';
 import { MissionsModal } from './ui/modals/MissionsModal';
+import { ProgressModal } from './ui/modals/ProgressModal';
 import { SpotlightTour } from './ui/onboarding/SpotlightTour';
 import { WelcomeModal } from './ui/onboarding/WelcomeModal';
 import { ArenaViewport } from './ui/viewport/ArenaViewport';
@@ -127,6 +136,10 @@ export function App() {
   const applyDeepLink = useSimulatorStore((s) => s.applyDeepLink);
   const deepLinkNotice = useSimulatorStore((s) => s.deepLinkNotice);
   const clearDeepLinkNotice = useSimulatorStore((s) => s.clearDeepLinkNotice);
+  const completedMissions = useSimulatorStore((s) => s.completedMissions);
+  const progression = useSimulatorStore((s) => s.progression);
+  const badgeNotice = useSimulatorStore((s) => s.badgeNotice);
+  const clearBadgeNotice = useSimulatorStore((s) => s.clearBadgeNotice);
   const logSystemMessage = useSimulatorStore((s) => s.logSystemMessage);
 
   const [toast, setToast] = useState<{ text: string; tone: 'ok' | 'error' } | null>(null);
@@ -135,6 +148,7 @@ export function App() {
 
   // Modals & Guided Tours
   const [showMissions, setShowMissions] = useState(false);
+  const [showProgress, setShowProgress] = useState(false);
   const [showCompat, setShowCompat] = useState(false);
   const [learn101Tab, setLearn101Tab] = useState<Learn101Tab | null>(null);
   const [showWelcome, setShowWelcome] = useState(false);
@@ -240,7 +254,12 @@ export function App() {
 
   useEffect(() => {
     const anyOverlayOpen =
-      showWelcome || learn101Tab !== null || activeTour !== null || showMissions || showCompat;
+      showWelcome ||
+      learn101Tab !== null ||
+      activeTour !== null ||
+      showMissions ||
+      showProgress ||
+      showCompat;
 
     if (anyOverlayOpen) {
       // Cancel pending delayed peek if user opened a modal before the 400ms timer fired
@@ -275,6 +294,7 @@ export function App() {
     learn101Tab,
     showCompat,
     showMissions,
+    showProgress,
     showWelcome,
   ]);
 
@@ -284,6 +304,13 @@ export function App() {
     logSystemMessage(`[Deep-Link] ${deepLinkNotice}`);
     clearDeepLinkNotice();
   }, [clearDeepLinkNotice, deepLinkNotice, logSystemMessage]);
+
+  useEffect(() => {
+    if (!badgeNotice) return;
+    showToastMsg(badgeNotice, 'ok', 5500);
+    logSystemMessage(`[Badge] ${badgeNotice}`);
+    clearBadgeNotice();
+  }, [badgeNotice, clearBadgeNotice, logSystemMessage]);
 
   // Close header dropdown menus on outside click or Escape
   useEffect(() => {
@@ -385,6 +412,12 @@ export function App() {
     cancelAutoTuck();
     setHardwareDrawerOpen((v) => !v);
   };
+
+  const totalStars = useMemo(() => countTotalStars(completedMissions), [completedMissions]);
+  const streakSummary = useMemo(
+    () => computeStreakSummary(progression.activeDays),
+    [progression.activeDays]
+  );
 
   // Peripheral live-activity dots for the tucked right-edge "Hardware" tab
   const mbLedsActive =
@@ -540,6 +573,32 @@ export function App() {
 
         {/* Right: Consolidated Calm Navigation & Workspace Controls */}
         <div ref={menuContainerRef} data-tour="utilities" className="flex items-center gap-1.5">
+          <Tooltip
+            label={`Open Builder Progress: ${totalStars}/${MAX_TOTAL_STARS} stars · ${streakSummary.currentDailyStreak}-day kind streak (2 rest days/wk) · 10 badges`}
+          >
+            <button
+              type="button"
+              onClick={() => {
+                setOpenMenu(null);
+                setShowProgress(true);
+              }}
+              aria-label="Open Builder Progress and Streaks"
+              className="flex items-center gap-1.5 rounded-md border border-amber-500/35 bg-amber-500/10 px-2 py-1.5 text-xs font-semibold text-amber-300 transition hover:bg-amber-500/20"
+            >
+              <Trophy className="h-3.5 w-3.5 text-amber-400" />
+              <span className="inline-flex items-center gap-0.5 font-mono text-[11px]">
+                <Star className="h-3 w-3 fill-amber-400 text-amber-400" />
+                {totalStars}/{MAX_TOTAL_STARS}
+              </span>
+              {streakSummary.currentDailyStreak > 0 && (
+                <span className="inline-flex items-center gap-0.5 font-mono text-[11px] text-emerald-400">
+                  <Flame className="h-3 w-3" />
+                  {streakSummary.currentDailyStreak}d
+                </span>
+              )}
+            </button>
+          </Tooltip>
+
           <Tooltip label="Browse 17 guided MicroPython missions & copy QR links">
             <button
               type="button"
@@ -1045,6 +1104,13 @@ export function App() {
         <MissionsModal
           onClose={() => setShowMissions(false)}
           onNotify={(text, tone) => showToastMsg(text, tone, 4500)}
+          onMissionLoaded={maybeAutoOpenHardwareForMission}
+        />
+      )}
+      {showProgress && (
+        <ProgressModal
+          onClose={() => setShowProgress(false)}
+          onNotify={(text, tone) => showToastMsg(text, tone, 5000)}
           onMissionLoaded={maybeAutoOpenHardwareForMission}
         />
       )}

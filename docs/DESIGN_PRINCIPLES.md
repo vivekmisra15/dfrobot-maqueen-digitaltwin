@@ -3,7 +3,7 @@
 > **What this document is:** Our engineering and product "North Star" for building the Maqueen Lite 4.2 + BBC micro:bit V2 MicroPython Simulator. Whenever we face a design trade-off or add a new feature, we check it against these principles.
 >
 > **Living document:** Updated whenever we refine our approach during the build journey.  
-> **Last updated:** 2026-12-30 (v1.0 — All 5 Phases Complete)
+> **Last updated:** 2027-01-01 (v1.3 — Local-First Gamification & Kind Streaks)
 
 ---
 
@@ -117,6 +117,15 @@
 
 ---
 
+## 13. Intrinsic, Kind Motivation Without Punitive Anxiety *(Added in v1.3)*
+**Rule:** Reward genuine engineering mastery and steady habits with calm, local-first progression — never manipulative dark patterns, streak guilt, or mandatory accounts.
+
+- **In plain English:** School-age learners have exams, sports, and weekends. Our **Kind Daily Streak** builds in **2 automatic rest days every Mon–Sun week** alongside a **Weekly Builder Streak** for club/weekend builders, while **3-Star Mastery** (`★☆☆` Solution → `★★☆` Challenge → `★★★` Solo Master) and **10 Milestone Badges** celebrate real coding milestones rather than mindless clicks. Everything stays private in local IndexedDB with non-destructive `.json` Export/Merge Backup for switching devices.
+- **What we NEVER do:** Reset a student's momentum over a weekend off, gate features behind XP or logins, or add distracting popups/leaderboards that interrupt coding flow.
+- **How we enforce it:** Pure DOM-free `ProgressionEngine` unit-tested across week/year boundaries and non-destructive merge imports, compact header pill fitting on one 47px row at `1280×800`, and silent startup badge hydration so reloads never spam fake unlock toasts.
+
+---
+
 ## Revision History
 
 | Date | Phase | Summary of Changes |
@@ -127,3 +136,4 @@
 | 2026-12-30 | Phase 5 (v1.0) | Completed all 5 phases honoring all 10 principles (`53 / 53` automated tests passing, offline `.hex` export verified round-trip, in-app Compatibility Matrix & 17 guided missions live). |
 | 2026-12-31 | v1.1 | Added Principle #11 (Calm Progressive Disclosure, First-10-Seconds Clarity & Non-Destructive Deep-Links) with Paper Lab/Night Lab themes, Hardware 101, Tours 101/102, dynamic-resize Hardware drawer & QR deep-links (`62 / 62` tests passing). |
 | 2027-01-01 | v1.2 | Added Principle #12 (Active Learning Over Passive Demos) with Challenge Mode default, 3-tier progressive hints, safe per-mission draft preservation & live outcome-based goal verification (`71 / 71` tests passing after v1.2 bug audit). |
+| 2027-01-01 | v1.3 | Added Principle #13 (Intrinsic, Kind Motivation Without Punitive Anxiety) with 5 Skill Tracks, 3-Star Mastery, 2-rest-day Kind Daily + Weekly Streaks, 12-week heatmap, 10 badges & portable `.json` backup (`79 / 79` tests passing after v1.3 bug audit). |

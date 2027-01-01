@@ -7,7 +7,7 @@
 > - Core rules of the road: [DESIGN_PRINCIPLES.md](./DESIGN_PRINCIPLES.md)
 > - Architectural decisions & rationale: [DECISION_LOG.md](./DECISION_LOG.md)
 >
-> **Last updated:** 2026-12-30 (Phase 5 v1.0 Complete & Verified)
+> **Last updated:** 2027-01-01 (v1.3 Complete & Verified)
 
 ---
 
@@ -22,6 +22,9 @@
 | **Phase 3** | Differential-drive physics, floor/obstacle sensors & 2D Arena Viewport *(MVP)* | Complete & Audited | `44 / 44` Vitest tests | Passed (0 app errors) |
 | **Phase 4** | Interactive Environment Builder & 6 preset courses | Complete & Audited | `50 / 50` Vitest tests | Passed (0 app errors) |
 | **Phase 5** | Debugging workbench, Single-Step, 17 missions, Compat Matrix & `.hex` export | Complete & Audited | `54 / 54` Vitest tests | Passed (0 console errors) |
+| **v1.1 / v1.1.1** | Paper Lab/Night Lab themes, Hardware 101, Tours 101/102, dynamic Hardware drawer & QR deep-links | Complete & Deployed | `62 / 62` Vitest tests | Passed (0 console errors) |
+| **v1.2 / v1.2.1** | Challenge Mode default, 3-tier hints, per-mission drafts & live goal verification | Complete & Audited | `71 / 71` Vitest tests | Passed (0 console errors) |
+| **v1.3** | Local-first Gamification: 5 Skill Tracks, 3-Star Mastery, Kind Streaks (2 rest days/wk), 12-wk Heatmap, 10 Badges & `.json` Backup | Complete & Audited | `79 / 79` Vitest tests | Passed (0 console errors) |
 
 ---
 
@@ -213,3 +216,23 @@
   6. **First-visit Hardware peek timer race behind modals (`App.tsx`):** Opening any modal during the 400 ms peek delay now cleanly cancels the pending peek timer and re-arms it once modals close.
   7. **Sticky hover tooltips & narrow-header toast overlap (`Tooltip.tsx`, `App.tsx`):** Tooltips now dismiss cleanly on click, scroll, and `Escape`; floating toasts anchor at `bottom-4 right-4` so they never overlap top-bar buttons or dropdowns.
 - **Verification:** Added 2 regression tests in `tests/unit/missionVerifier.test.ts` (`71 / 71` Vitest tests passing in `1.92 s`), clean production subpath build (`1.74 s`), and live browser QA (`5 / 5` checks passed, `0` console errors).
+
+---
+
+### 2027-01-01 — v1.3 Complete: Local-First Gamification, 5 Skill Tracks, 3-Star Mastery, Kind Streaks, 10 Badges & Portable JSON Backup (`ADR-023`)
+- **Built:**
+  - **Pure Progression Engine (`src/sim/progression/ProgressionEngine.ts`):** DOM-free module defining 5 Skill Tracks covering all 17 missions (`51 ★` max), 3-Star Mastery (`★☆☆` Solution / `★★☆` Challenge with hints / `★★★` Solo Master), DST-safe Kind Daily Streak (**2 automatic rest days per Mon–Sun week** + max 2 consecutive rest days), Weekly Builder Streak, 12-week Mon–Sun coding heatmap, 10 Milestone Badges, 5-tier Builder Rank XP, and schema-validated non-destructive `.json` Export/Merge Import.
+  - **Store Persistence & Live Badge Toasts (`src/store/useSimulatorStore.ts`):** Persists `progression` (`activeDays`, `totalRuns`) in IndexedDB (`maqueen_sim_progression_v1`), logs an active coding day on every fresh `run()` or `stepOnce()`, silently seeds `knownEarnedBadgeIds` on startup, and fires live `badgeNotice` unlock alerts on run/step/mission completion.
+  - **Progress Dashboard & Integrated Stars (`ProgressModal.tsx`, `App.tsx`, `MissionsModal.tsx`, `MissionCompanionBar.tsx`):** Added compact header Progress pill (`★ X/51` + `🔥 Nd` — verified single-row `47 px` header at `1280×800`), 3-tab `ProgressModal` (`Skill Tracks`, `Streaks & Activity`, `Badges & Backup`), star ratings + Realistic shields in `MissionsModal`, and star celebration in `MissionCompanionBar`.
+- **QA & Rigorous Bug Audit Fixes Remediated Before Commit:**
+  1. **React duplicate key `1` console warning on first-run badge unlock (`useSimulatorStore.ts`):** Assigned monotonically decreasing negative IDs (`systemConsoleIdSeq = -1, -2, ...`) to local system logs so `[Badge]`/`[Deep-Link]` entries never collide with positive Worker stdout IDs (`1, 2, ...`).
+  2. **Day 1 mid-week rest-day false count (`ProgressionEngine.ts`):** Scoped `restDaysUsedThisWeek` strictly to days *after* the current streak started (fixing `"Used this week: 2/2"` showing on a new learner's Day 1 Friday — now accurately `0/2`).
+  3. **Same-week multi-gap streak monotonicity (`ProgressionEngine.ts`):** Passed pending gap days between `latestActive` and `todayKey` into `measureStreakEndingAt(...)` so coding today always increases `currentDailyStreak` monotonically by `+1`.
+  4. **Strict calendar date & mission ID import guards (`ProgressionEngine.ts`, `ProgressModal.tsx`, `MissionsModal.tsx`):** Rejected impossible dates (`2027-02-30`, `2027-13-01`) in `isValidDateKey()`, filtered stars/completions/imports strictly to the 17 `VALID_MISSION_IDS` (preventing `> 51★` or false `Maqueen Master` unlocks), and guarded file imports against oversized files (`> 1 MB`).
+  5. **IndexedDB hydration race on `?autorun=1` / fast `Run` (`useSimulatorStore.ts`):** Tracked `progressionHydrated` and non-destructively merged any pre-hydrate runs/completions onto persisted IndexedDB records so saved streaks/runs are never overwritten and returning users never get duplicate startup badge toasts.
+  6. **`exitActiveMission` persistence & non-dropping badge notices (`useSimulatorStore.ts`):** Persisted `activeMissionId: null` to `STORAGE_KEY_WORKSPACE` on Mission Strip exit (preventing exited missions from reappearing after page reload), deduplicated completion recording across `onSnapshot`/`onConsole`/`onAudio`, and concatenated concurrent `badgeNotice` unlocks.
+- **Verification:**
+  - `npm run typecheck`: 0 errors.
+  - `npm test`: **`79 / 79` Vitest tests passing across 13 test suites in `1.93 s`** (8 unit tests in `tests/unit/progressionEngine.test.ts`).
+  - `VITE_BASE_PATH=/dfrobot-maqueen-digitaltwin/ npm run build`: clean production build (`1.74 s`).
+  - **Live Browser QA (`http://localhost:5173/` at `1280×800` Light & `1440×900` Dark):** Verified `47 px` single-row header, `Used this week: 0/2` on Day 1 Friday, Mission Strip exit surviving reload, `?m=2&mode=solution&autorun=1` preserving total runs & streak with zero duplicate toasts, and **0 console errors / React warnings**.

@@ -3,7 +3,7 @@
 > **What this document is:** A chronological record of every major architectural, hardware, and product decision made during the DFRobot Maqueen Lite Digital Twin project — including **what we chose**, **what else we considered**, **why we chose it**, and **what could make us revisit it**.
 >
 > **Living document:** A new entry is added whenever a key decision is made, revised, or validated by a technical spike.  
-> **Last updated:** 2027-01-01 (v1.2 Release — ADR-001 through ADR-022)
+> **Last updated:** 2027-01-01 (v1.3 Release — ADR-001 through ADR-023)
 
 ---
 
@@ -33,6 +33,7 @@
 | [ADR-020](#adr-020-dual-theme-paper-lab--night-lab-css-token-architecture--progressive-disclosure-workbench) | 2026-12-31 | v1.1 Calm Studio UX: Scoped Tailwind v4 `Paper Lab` (Light Default) / `Night Lab` (Dark) Theme System, Collapsed `Edit Arena` & Dynamic-Resize Hardware Drawer | Accepted | v1.1 |
 | [ADR-021](#adr-021-challenge-mode-default-3-tier-progressive-hints--per-mission-draft-preservation) | 2027-01-01 | v1.2 Active Learning: Challenge Mode Default on Missions & Deep-Links, 3-Tier Hints, Safe 1-Click Solution Peek & Per-Mission IndexedDB Drafts | Accepted | v1.2 |
 | [ADR-022](#adr-022-outcome-based-headless-mission-verification-engine-missionverifier) | 2027-01-01 | v1.2 Live Verification: DOM-Free `MissionVerifier` Evaluating Observable Hardware/Physics/Audio/I2C Outcomes (Verified 17×2 in Vitest) | Accepted | v1.2 |
+| [ADR-023](#adr-023-local-first-gamification-3-star-mastery-kind-streaks-2-rest-daysweek--portable-json-backup) | 2027-01-01 | v1.3 Motivation Layer: Pure `ProgressionEngine`, 5 Skill Tracks, 3-Star Mastery, Kind Streaks (2 Rest Days/Week), 10 Badges & Portable `.json` Merge Backup | Accepted | v1.3 |
 
 ---
 
@@ -312,6 +313,19 @@
 - **Decision:** Build `src/sim/missions/MissionVerifier.ts` as a pure, DOM-free incremental accumulator (`MissionRunAccumulator`) fed by `SimulationSnapshot`, `recentI2C`, `recentEvents`, `telemetry`, `ConsoleEntry[]`, and `AudioCommand` (`ingestMissionAudioCommand`). Goals strictly assert observable physical/electrical behavior (motor direction, displacement, heading rotation, line polarity transitions, ultrasonic braking distance, collision-free driving, I2C register writes, LED/RGB/buzzer/servo states, and multi-file source execution).
 - **Alternatives Considered:** AST/regex code grading (rejected — violates Principle #1 "One Hardware Truth") or running a separate grading Worker (rejected — evaluating incrementally in the store/headless engine adds near-zero overhead and gives real-time live checkmarks!).
 - **Trade-offs / Revisit Trigger:** Interactive missions (`1` Buttons & `12` IR Remote) naturally require user clicks during the run; headless CI verifies them via `SAB_SLOTS.BUTTON_A_PRESSES` and `SAB_SLOTS.MAQUEEN_IR_SEQ`.
+
+---
+
+### ADR-023: Local-First Gamification, 3-Star Mastery, Kind Streaks (2 Rest Days/Week) & Portable JSON Backup
+- **Date:** 2027-01-01
+- **Status:** Accepted (Validated by `progressionEngine.test.ts` + live Light/Dark browser QA)
+- **Context:** Learners returning over weeks benefit from visible mastery and habit tracking, yet punitive daily streaks break over normal school weekends/exams, and cloud login walls violate our local-first Principle #10.
+- **Decision:** Implement a pure, DOM-free `src/sim/progression/ProgressionEngine.ts` persisted to IndexedDB (`maqueen_sim_progression_v1`):
+  1. **5 Skill Tracks & 3-Star Mastery (`51 ★` max):** `1★` Solution Mode, `2★` Challenge Mode with hints, `3★` Challenge Mode with 0 hints (*Solo Master*), plus a Realistic Physics Shield (`passedRealistic`).
+  2. **Kind Daily Streak + Weekly Builder Streak:** Running any MicroPython program (`run()` or fresh `stepOnce()`) logs today's local DST-safe `YYYY-MM-DD` date key. Daily streaks allow **2 automatic rest days per Mon–Sun calendar week** (and up to 2 consecutive rest days) without breaking momentum, while never inflating active-day counts; a parallel Weekly Builder Streak supports weekend/club builders alongside a 12-week coding heatmap.
+  3. **10 Milestone Badges, Builder Rank XP & Portable `.json` Export/Merge:** Silent startup hydration seeds `knownEarnedBadgeIds` to prevent false toasts on reload; newly earned badges trigger a calm bottom-right toast and Console `[Badge]` log (using dedicated negative `systemConsoleIdSeq` IDs so system logs never collide with Worker stdout IDs). Learners can export `maqueen-progress.json` and non-destructively merge it on another device (always preserving higher stars, Challenge over Solution, and unioned active days).
+- **Alternatives Considered:** Strict 0-grace daily streaks (rejected — causes punitive anxiety for students on weekends) or cloud-synced user profiles (rejected — adds privacy, account, and server overhead unnecessary for a local-first open-source tool).
+- **Trade-offs / Revisit Trigger:** Local browser storage can be cleared if a student wipes browser data, mitigated directly by the 1-click `.json` Export & non-destructive Import/Merge backup inside `Progress → Badges & Backup`.
 
 ---
 

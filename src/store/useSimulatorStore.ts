@@ -22,6 +22,15 @@ import {
 } from '../sim/missions/MissionVerifier';
 import type { PhysicsMode } from '../sim/physics/CalibrationProfiles';
 import {
+  computeStreakSummary,
+  evaluateMilestoneBadges,
+  normalizeActiveDays,
+  recordActiveDay,
+  sanitizeAndMergeProgressImport,
+  type MissionCompletionRecord,
+  type ProgressionData,
+} from '../sim/progression/ProgressionEngine';
+import {
   SAB_SLOTS,
   type ConsoleEntry,
   type ProjectFile,
@@ -45,16 +54,12 @@ const STORAGE_KEY_SAVED_PROJECTS = 'maqueen_sim_saved_projects_v1';
 const STORAGE_KEY_SAVED_ARENAS = 'maqueen_sim_saved_arenas_v1';
 const STORAGE_KEY_MISSION_DRAFTS = 'maqueen_sim_mission_drafts_v1';
 const STORAGE_KEY_COMPLETED_MISSIONS = 'maqueen_sim_completed_missions_v1';
+const STORAGE_KEY_PROGRESSION = 'maqueen_sim_progression_v1';
 const STORAGE_KEY_UI_THEME = 'maqueen_sim_theme_v1';
 export const AUTO_BACKUP_PROJECT_ID = 'proj_auto_backup_draft';
 export const AUTO_BACKUP_PROJECT_NAME = 'Auto-Backup: Previous Draft';
 
-export interface MissionCompletionRecord {
-  completedAt: number;
-  bestMode: LearningMode;
-  fewestHints: number;
-  passedRealistic: boolean;
-}
+export type { MissionCompletionRecord, ProgressionData };
 
 export type UiTheme = 'light' | 'dark';
 
@@ -124,8 +129,10 @@ export interface SimulatorStoreState {
   hintsRevealedCount: number;
   missionDrafts: Record<string, ProjectFile[]>;
   completedMissions: Record<string, MissionCompletionRecord>;
+  progression: ProgressionData;
   missionVerification: MissionVerificationResult | null;
   missionJustCompletedSeq: number;
+  badgeNotice: string | null;
   deepLinkNotice: string | null;
   uiTheme: UiTheme;
 
@@ -189,6 +196,9 @@ export interface SimulatorStoreState {
   revealNextHint: () => void;
   resetMissionStarterCode: () => void;
   exitActiveMission: () => void;
+  clearBadgeNotice: () => void;
+  importProgressData: (raw: unknown) => Promise<{ ok: boolean; message: string }>;
+  resetAllProgress: () => Promise<void>;
   loadSnippetProject: (
     title: string,
     code: string,
@@ -270,6 +280,68 @@ let pendingDeepLinkAutoRun = false;
 let deepLinkOverrodeWorkspace = false;
 let missionRunAcc: MissionRunAccumulator | null = null;
 let missionPassedInCurrentRun = false;
+let knownEarnedBadgeIds = new Set<string>();
+let progressionHydrated = false;
+let progressionResetBeforeHydrate = false;
+let systemConsoleIdSeq = -1;
+
+function mergeBadgeNotice(prev: string | null, next: string | null): string | null {
+  if (!next) return prev;
+  if (!prev) return next;
+  return `${prev} · ${next}`;
+}
+
+function buildNextCompletedMissions(
+  state: SimulatorStoreState,
+  missionId: string
+): Record<string, MissionCompletionRecord> {
+  const prev = state.completedMissions[missionId];
+  const isChallenge = state.learningMode === 'challenge';
+  const bestMode: LearningMode =
+    prev?.bestMode === 'challenge' || isChallenge ? 'challenge' : 'solution';
+  const fewestHints = isChallenge
+    ? prev && prev.bestMode === 'challenge'
+      ? Math.min(prev.fewestHints, state.hintsRevealedCount)
+      : state.hintsRevealedCount
+    : prev?.fewestHints ?? 3;
+  const passedRealistic =
+    (prev?.passedRealistic ?? false) || state.physicsMode === 'realistic';
+  return {
+    ...state.completedMissions,
+    [missionId]: {
+      completedAt: Date.now(),
+      bestMode,
+      fewestHints,
+      passedRealistic,
+    },
+  };
+}
+
+function computeBadgeIds(
+  completedMissions: Record<string, MissionCompletionRecord>,
+  progression: ProgressionData
+): Set<string> {
+  const streak = computeStreakSummary(progression.activeDays);
+  const badges = evaluateMilestoneBadges(completedMissions, progression, streak);
+  return new Set(badges.filter((b) => b.earned).map((b) => b.id));
+}
+
+function detectNewlyUnlockedBadges(
+  completedMissions: Record<string, MissionCompletionRecord>,
+  progression: ProgressionData
+): string | null {
+  const streak = computeStreakSummary(progression.activeDays);
+  const badges = evaluateMilestoneBadges(completedMissions, progression, streak);
+  const newlyEarned = badges.filter((b) => b.earned && !knownEarnedBadgeIds.has(b.id));
+  for (const b of newlyEarned) {
+    knownEarnedBadgeIds.add(b.id);
+  }
+  if (newlyEarned.length === 0) return null;
+  if (newlyEarned.length === 1) {
+    return `Badge Unlocked: ${newlyEarned[0].title}!`;
+  }
+  return `Badges Unlocked: ${newlyEarned.map((b) => b.title).join(', ')}!`;
+}
 
 function schedulePersistMissionDrafts(drafts: Record<string, ProjectFile[]>): void {
   if (draftPersistTimer) clearTimeout(draftPersistTimer);
@@ -400,8 +472,10 @@ export const useSimulatorStore = create<SimulatorStoreState>((setState, getState
   hintsRevealedCount: 0,
   missionDrafts: {},
   completedMissions: {},
+  progression: { activeDays: [], totalRuns: 0 },
   missionVerification: null,
   missionJustCompletedSeq: 0,
+  badgeNotice: null,
   deepLinkNotice: null,
   uiTheme: readInitialTheme(),
 
@@ -502,33 +576,20 @@ export const useSimulatorStore = create<SimulatorStoreState>((setState, getState
         );
         if (result.allPassed && !missionPassedInCurrentRun) {
           missionPassedInCurrentRun = true;
-          const prev = state.completedMissions[state.activeMissionId];
-          const isChallenge = state.learningMode === 'challenge';
-          const bestMode: LearningMode =
-            prev?.bestMode === 'challenge' || isChallenge ? 'challenge' : 'solution';
-          const fewestHints = isChallenge
-            ? prev && prev.bestMode === 'challenge'
-              ? Math.min(prev.fewestHints, state.hintsRevealedCount)
-              : state.hintsRevealedCount
-            : prev?.fewestHints ?? 3;
-          const passedRealistic =
-            (prev?.passedRealistic ?? false) || state.physicsMode === 'realistic';
-          const nextCompleted = {
-            ...state.completedMissions,
-            [state.activeMissionId]: {
-              completedAt: Date.now(),
-              bestMode,
-              fewestHints,
-              passedRealistic,
-            },
-          };
+          const nextCompleted = buildNextCompletedMissions(state, state.activeMissionId);
+          const unlockedMsg = progressionHydrated
+            ? detectNewlyUnlockedBadges(nextCompleted, state.progression)
+            : null;
           setState({
             snapshot,
             missionVerification: result,
             completedMissions: nextCompleted,
             missionJustCompletedSeq: state.missionJustCompletedSeq + 1,
+            ...(unlockedMsg ? { badgeNotice: mergeBadgeNotice(state.badgeNotice, unlockedMsg) } : {}),
           });
-          void set(STORAGE_KEY_COMPLETED_MISSIONS, nextCompleted);
+          if (progressionHydrated) {
+            void set(STORAGE_KEY_COMPLETED_MISSIONS, nextCompleted);
+          }
         } else {
           setState({ snapshot, missionVerification: result });
         }
@@ -550,32 +611,21 @@ export const useSimulatorStore = create<SimulatorStoreState>((setState, getState
             );
             if (result.allPassed && !missionPassedInCurrentRun) {
               missionPassedInCurrentRun = true;
-              const prev = state.completedMissions[state.activeMissionId];
-              const isChallenge = state.learningMode === 'challenge';
-              const bestMode: LearningMode =
-                prev?.bestMode === 'challenge' || isChallenge ? 'challenge' : 'solution';
-              const fewestHints = isChallenge
-                ? prev && prev.bestMode === 'challenge'
-                  ? Math.min(prev.fewestHints, state.hintsRevealedCount)
-                  : state.hintsRevealedCount
-                : prev?.fewestHints ?? 3;
-              const passedRealistic =
-                (prev?.passedRealistic ?? false) || state.physicsMode === 'realistic';
-              const nextCompleted = {
-                ...state.completedMissions,
-                [state.activeMissionId]: {
-                  completedAt: Date.now(),
-                  bestMode,
-                  fewestHints,
-                  passedRealistic,
-                },
-              };
+              const nextCompleted = buildNextCompletedMissions(state, state.activeMissionId);
+              const unlockedMsg = progressionHydrated
+                ? detectNewlyUnlockedBadges(nextCompleted, state.progression)
+                : null;
               setState({
                 missionVerification: result,
                 completedMissions: nextCompleted,
                 missionJustCompletedSeq: state.missionJustCompletedSeq + 1,
+                ...(unlockedMsg
+                  ? { badgeNotice: mergeBadgeNotice(state.badgeNotice, unlockedMsg) }
+                  : {}),
               });
-              void set(STORAGE_KEY_COMPLETED_MISSIONS, nextCompleted);
+              if (progressionHydrated) {
+                void set(STORAGE_KEY_COMPLETED_MISSIONS, nextCompleted);
+              }
             } else {
               setState({ missionVerification: result });
             }
@@ -598,32 +648,21 @@ export const useSimulatorStore = create<SimulatorStoreState>((setState, getState
             );
             if (result.allPassed && !missionPassedInCurrentRun) {
               missionPassedInCurrentRun = true;
-              const prev = state.completedMissions[state.activeMissionId];
-              const isChallenge = state.learningMode === 'challenge';
-              const bestMode: LearningMode =
-                prev?.bestMode === 'challenge' || isChallenge ? 'challenge' : 'solution';
-              const fewestHints = isChallenge
-                ? prev && prev.bestMode === 'challenge'
-                  ? Math.min(prev.fewestHints, state.hintsRevealedCount)
-                  : state.hintsRevealedCount
-                : prev?.fewestHints ?? 3;
-              const passedRealistic =
-                (prev?.passedRealistic ?? false) || state.physicsMode === 'realistic';
-              const nextCompleted = {
-                ...state.completedMissions,
-                [state.activeMissionId]: {
-                  completedAt: Date.now(),
-                  bestMode,
-                  fewestHints,
-                  passedRealistic,
-                },
-              };
+              const nextCompleted = buildNextCompletedMissions(state, state.activeMissionId);
+              const unlockedMsg = progressionHydrated
+                ? detectNewlyUnlockedBadges(nextCompleted, state.progression)
+                : null;
               setState({
                 missionVerification: result,
                 completedMissions: nextCompleted,
                 missionJustCompletedSeq: state.missionJustCompletedSeq + 1,
+                ...(unlockedMsg
+                  ? { badgeNotice: mergeBadgeNotice(state.badgeNotice, unlockedMsg) }
+                  : {}),
               });
-              void set(STORAGE_KEY_COMPLETED_MISSIONS, nextCompleted);
+              if (progressionHydrated) {
+                void set(STORAGE_KEY_COMPLETED_MISSIONS, nextCompleted);
+              }
             } else if (result.passedCount !== state.missionVerification?.passedCount) {
               setState({ missionVerification: result });
             }
@@ -754,20 +793,83 @@ export const useSimulatorStore = create<SimulatorStoreState>((setState, getState
             setState({ missionDrafts: savedDrafts });
           }
         }
-        const savedCompleted = await get<Record<string, MissionCompletionRecord>>(
-          STORAGE_KEY_COMPLETED_MISSIONS
-        );
-        if (savedCompleted && typeof savedCompleted === 'object') {
-          setState({ completedMissions: savedCompleted });
+        if (!progressionResetBeforeHydrate) {
+          const savedCompleted = await get<Record<string, MissionCompletionRecord>>(
+            STORAGE_KEY_COMPLETED_MISSIONS
+          );
+          const hydratedCompleted =
+            savedCompleted && typeof savedCompleted === 'object' ? savedCompleted : {};
+          const savedProg = await get<ProgressionData>(STORAGE_KEY_PROGRESSION);
+          const hydratedProg: ProgressionData =
+            savedProg && typeof savedProg === 'object'
+              ? {
+                  activeDays: normalizeActiveDays(
+                    Array.isArray(savedProg.activeDays) ? savedProg.activeDays : []
+                  ),
+                  totalRuns:
+                    typeof savedProg.totalRuns === 'number' && Number.isFinite(savedProg.totalRuns)
+                      ? Math.max(0, Math.floor(savedProg.totalRuns))
+                      : 0,
+                }
+              : { activeDays: [], totalRuns: 0 };
+
+          // Seed knownEarnedBadgeIds silently from persisted baseline so startup never fires false toasts
+          knownEarnedBadgeIds = computeBadgeIds(hydratedCompleted, hydratedProg);
+
+          // Non-destructively merge any pre-hydrate runs/completions (e.g. ?autorun=1) with hydrated DB
+          const cur = getState();
+          const hadPreHydrateActivity =
+            cur.progression.totalRuns > 0 ||
+            cur.progression.activeDays.length > 0 ||
+            Object.keys(cur.completedMissions).length > 0;
+
+          let finalCompleted = hydratedCompleted;
+          let finalProg = hydratedProg;
+          if (hadPreHydrateActivity) {
+            const merged = sanitizeAndMergeProgressImport(
+              {
+                schemaVersion: 1,
+                completedMissions: cur.completedMissions,
+                progression: cur.progression,
+              },
+              hydratedCompleted,
+              hydratedProg
+            );
+            if (merged) {
+              finalCompleted = merged.completedMissions;
+              finalProg = {
+                activeDays: merged.progression.activeDays,
+                totalRuns: hydratedProg.totalRuns + cur.progression.totalRuns,
+              };
+            }
+          }
+
+          progressionHydrated = true;
+          const unlockedMsg = hadPreHydrateActivity
+            ? detectNewlyUnlockedBadges(finalCompleted, finalProg)
+            : null;
+          setState({
+            completedMissions: finalCompleted,
+            progression: finalProg,
+            ...(unlockedMsg ? { badgeNotice: mergeBadgeNotice(cur.badgeNotice, unlockedMsg) } : {}),
+          });
+          if (hadPreHydrateActivity) {
+            void set(STORAGE_KEY_COMPLETED_MISSIONS, finalCompleted);
+            void set(STORAGE_KEY_PROGRESSION, finalProg);
+          }
+        } else {
+          progressionHydrated = true;
         }
       } catch {
         // Ignore IndexedDB unavailability in private/restricted modes
+        progressionHydrated = true;
       }
     })();
   },
 
   run: () => {
     audioEngine.unlock();
+    const state = getState();
     const {
       files,
       speedPercent,
@@ -776,7 +878,15 @@ export const useSimulatorStore = create<SimulatorStoreState>((setState, getState
       physicsMode,
       sensorSourceMode,
       activeMissionId,
-    } = getState();
+    } = state;
+    const nextProg = recordActiveDay(state.progression);
+    const unlockedMsg = progressionHydrated
+      ? detectNewlyUnlockedBadges(state.completedMissions, nextProg)
+      : null;
+    if (progressionHydrated) {
+      void set(STORAGE_KEY_PROGRESSION, nextProg);
+    }
+
     missionPassedInCurrentRun = false;
     missionRunAcc = activeMissionId ? createMissionRunAccumulator(files) : null;
     setState({
@@ -784,6 +894,8 @@ export const useSimulatorStore = create<SimulatorStoreState>((setState, getState
       errorMessage: null,
       highlightedSource: null,
       missionVerification: buildEmptyVerification(activeMissionId),
+      progression: nextProg,
+      ...(unlockedMsg ? { badgeNotice: mergeBadgeNotice(state.badgeNotice, unlockedMsg) } : {}),
     });
     workerController?.run(
       files,
@@ -808,6 +920,7 @@ export const useSimulatorStore = create<SimulatorStoreState>((setState, getState
 
   stepOnce: () => {
     audioEngine.unlock();
+    const state = getState();
     const {
       status,
       files,
@@ -817,12 +930,20 @@ export const useSimulatorStore = create<SimulatorStoreState>((setState, getState
       physicsMode,
       sensorSourceMode,
       activeMissionId,
-    } = getState();
+    } = state;
     if (status === 'paused' || status === 'running') {
       workerController?.stepOnce();
       return;
     }
     // Start fresh in single-step mode (pauses before executing the first line of main.py!)
+    const nextProg = recordActiveDay(state.progression);
+    const unlockedMsg = progressionHydrated
+      ? detectNewlyUnlockedBadges(state.completedMissions, nextProg)
+      : null;
+    if (progressionHydrated) {
+      void set(STORAGE_KEY_PROGRESSION, nextProg);
+    }
+
     missionPassedInCurrentRun = false;
     missionRunAcc = activeMissionId ? createMissionRunAccumulator(files) : null;
     setState({
@@ -830,6 +951,8 @@ export const useSimulatorStore = create<SimulatorStoreState>((setState, getState
       errorMessage: null,
       highlightedSource: null,
       missionVerification: buildEmptyVerification(activeMissionId),
+      progression: nextProg,
+      ...(unlockedMsg ? { badgeNotice: mergeBadgeNotice(state.badgeNotice, unlockedMsg) } : {}),
     });
     workerController?.run(
       files,
@@ -913,10 +1036,7 @@ export const useSimulatorStore = create<SimulatorStoreState>((setState, getState
 
   logSystemMessage: (text) => {
     setState((state) => {
-      const nextId =
-        state.consoleEntries.length > 0
-          ? state.consoleEntries[state.consoleEntries.length - 1].id + 1
-          : 1;
+      const nextId = systemConsoleIdSeq--;
       const simTimeMs = state.snapshot?.simTimeMs ?? 0;
       return {
         consoleEntries: [
@@ -1208,6 +1328,77 @@ export const useSimulatorStore = create<SimulatorStoreState>((setState, getState
       missionVerification: null,
       hintsRevealedCount: 0,
     });
+    const {
+      projectName,
+      files,
+      activeFileName,
+      hardwareConfig,
+      arenaId,
+      arenaScene,
+      physicsMode,
+    } = getState();
+    schedulePersistWorkspace(
+      projectName,
+      files,
+      activeFileName,
+      hardwareConfig,
+      arenaId,
+      arenaScene,
+      physicsMode
+    );
+  },
+
+  clearBadgeNotice: () => {
+    setState({ badgeNotice: null });
+  },
+
+  importProgressData: async (raw) => {
+    const state = getState();
+    const merged = sanitizeAndMergeProgressImport(
+      raw,
+      state.completedMissions,
+      state.progression
+    );
+    if (!merged) {
+      return {
+        ok: false,
+        message: 'Invalid progress file (expected a valid maqueen-progress.json v1 export).',
+      };
+    }
+    progressionHydrated = true;
+    knownEarnedBadgeIds = computeBadgeIds(merged.completedMissions, merged.progression);
+    setState({
+      completedMissions: merged.completedMissions,
+      progression: merged.progression,
+    });
+    try {
+      await set(STORAGE_KEY_COMPLETED_MISSIONS, merged.completedMissions);
+      await set(STORAGE_KEY_PROGRESSION, merged.progression);
+    } catch {
+      // Ignore IndexedDB unavailability
+    }
+    return {
+      ok: true,
+      message: `Merged ${merged.importedMissionsCount} mission record(s) and ${merged.importedDaysCount} active day(s)!`,
+    };
+  },
+
+  resetAllProgress: async () => {
+    progressionResetBeforeHydrate = true;
+    progressionHydrated = true;
+    knownEarnedBadgeIds = new Set<string>();
+    const emptyProg: ProgressionData = { activeDays: [], totalRuns: 0 };
+    setState({
+      completedMissions: {},
+      progression: emptyProg,
+      badgeNotice: null,
+    });
+    try {
+      await set(STORAGE_KEY_COMPLETED_MISSIONS, {});
+      await set(STORAGE_KEY_PROGRESSION, emptyProg);
+    } catch {
+      // Ignore IndexedDB unavailability
+    }
   },
 
   loadSnippetProject: async (title, code, options) => {

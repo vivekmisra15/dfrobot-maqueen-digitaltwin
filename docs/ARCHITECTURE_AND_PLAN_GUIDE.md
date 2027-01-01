@@ -8,7 +8,7 @@
 > - Why we made each big choice: [DECISION_LOG.md](./DECISION_LOG.md)
 > - Detailed technical progress & bug-fix journal: [BUILD_PROGRESS_AND_LEARNING_LOG.md](./BUILD_PROGRESS_AND_LEARNING_LOG.md)
 >
-> **Last updated:** 2026-12-30 (All 5 Phases Complete — v1.0 Release!)
+> **Last updated:** 2027-01-01 (v1.3 Release — Local-First Gamification, 3-Star Mastery & Kind Streaks!)
 
 ---
 
@@ -175,9 +175,17 @@ We build in clear, usable milestones — at the end of every phase, you get a re
 
 ---
 
+### [x] v1.3 — Local-First Gamification: 5 Skill Tracks, 3-Star Mastery, Kind Streaks & 10 Badges *(Complete)*
+**What it gives you:** Gentle, encouraging momentum for students building skills over weeks — with **zero accounts, zero servers, and zero punitive streak anxiety**!
+- **5 Progressive Skill Tracks & 3-Star Mastery (`51 ★` Max):** Organizes all 17 missions into 5 clear robotics milestones (*Foundations → Lights, Sound & Servos → Motors & Kinematics → Smart Sensors & IR → Autonomous Robotics*). Earn **1 Star** in Solution Mode, **2 Stars** in Challenge Mode with hints, **3 Stars** for solving a Challenge solo with 0 hints, plus a **`Real`** shield badge for passing driving missions in Realistic Physics Mode.
+- **Kind Daily Streak + Weekly Builder Streak + 12-Week Heatmap:** Running any MicroPython program counts as an active coding day. Includes **2 automatic rest days per week (Mon–Sun)** built in so school exams and weekends never punish a learner, plus a **Weekly Builder Streak** for robotics-club schedules and a visual 12-week coding activity grid.
+- **10 Milestone Badges, Builder Rank & Portable `.json` Backup:** Unlock 10 engineering badges (with live unlock toasts and Console logs), grow from *Apprentice* to *Robotics Architect*, and export/merge your progress via a tiny `.json` file whenever switching between a school laptop and a home computer.
+
+---
+
 ## 6. How We Keep Quality High
 
 Every time we finish a phase (and before starting the next), we verify our simulator three ways:
-1. **Automated Hardware, Mission & `.hex` Checks (`71` passing tests today):** Fast tests that run real MicroPython code automatically in ~1.9 seconds to verify motors, lights, sensors, IR decoding, pin conflicts, physics kinematics, all 17 Full Solutions (100% goals passing) + all 17 Challenge Scaffolds (zero errors, zero false passes), all 15 Learn 101 & Live Preview snippets, deep-link parsing & draft protection, live mid-run arena editing, multi-file source-line attribution, telemetry recording, real `.hex` filesystem round-tripping, and exact repeatability.
+1. **Automated Hardware, Mission, Progression & `.hex` Checks (`79` passing tests today):** Fast tests that run real MicroPython code automatically in ~1.9 seconds to verify motors, lights, sensors, IR decoding, pin conflicts, physics kinematics, all 17 Full Solutions (100% goals passing) + all 17 Challenge Scaffolds (zero errors, zero false passes), 3-star mastery & 2-rest-day kind streak math + JSON merge backup, all 15 Learn 101 & Live Preview snippets, deep-link parsing & draft protection, live mid-run arena editing, multi-file source-line attribution, telemetry recording, real `.hex` filesystem round-tripping, and exact repeatability.
 2. **Live Browser Walkthroughs:** We run the real app in a browser after every milestone to confirm buttons, visual indicators, audio, and error handling work smoothly with zero browser errors.
 3. **Technical Progress Journal:** Every engineering lesson and bug we catch along the way is recorded in [BUILD_PROGRESS_AND_LEARNING_LOG.md](./BUILD_PROGRESS_AND_LEARNING_LOG.md).

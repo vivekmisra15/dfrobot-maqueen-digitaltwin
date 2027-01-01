@@ -1,6 +1,6 @@
-# User Guide — DFRobot Maqueen Lite Digital Twin *(v1.2)*
+# User Guide — DFRobot Maqueen Lite Digital Twin *(v1.3)*
 
-> **Status:** **v1.2 Release** (Adds **Challenge Mode by Default**, `# TODO:` Starter Scaffolds & **3-Tier Progressive Hints** for all 17 Missions, **Safe Per-Mission Draft Preservation** across `Challenge` ↔ `Solution`, and **Live Automated Hardware/Physics Goal Verification** on top of the calm v1.1 studio workbench).  
+> **Status:** **v1.3 Release** (Adds **Local-First Gamification & Progression** — 5 Skill Tracks, 3-Star Mastery `★☆☆`–`★★★` + Realistic Shield, Kind Daily Streaks with 2 automatic rest days/week + Weekly Builder Streaks, 12-week Coding Activity Heatmap, 10 Milestone Badges, Builder Rank XP, and Portable `.json` Progress Backup — on top of v1.2 Challenge Mode & v1.1 Paper Lab studio workbench).  
 > **Audience:** Students, parents, and educators using the simulator for hands-on MicroPython robotics experiments.  
 > **Last updated:** 2027-01-01
 
@@ -30,7 +30,11 @@ The workbench opens in a **spacious 2-pane desktop layout** (Code + Console on t
   - **`Reset`:** Resets virtual time, robot pose, LEDs, motors, and sensor test values to defaults without erasing your code or hardware configuration.
 - **Speed Selector (`0.25×`, `0.5×`, `1×`, `2×`, `4×`):** Slow down fast maneuvers to study sensor decisions, or fast-forward long tracks.
 - **Virtual Clock (`00:00.000`) & Status Pill (`Ready` / `Running` / `Paused` / `Stopped` / `Error`):** Shows exact simulated time synchronized with `sleep()` and `running_time()`.
-- **`Missions`:** Opens the **Guided MicroPython Missions** catalog (`17` missions with completion counter & green `✓` badges). Clicking **`Start Challenge`** loads the mission in **Challenge Mode** (default!) with `# TODO:` starter code, 3-tier hints, and live goal checkmarks; **`Run Solution`** runs the full working reference program, and **`QR Link (?m=…)` / `Solution Link`** copies permanent deep-links.
+- **`Progress` Pill (`★ X/51` + `🔥 Nd`) *(v1.3)*:** Opens the **Builder Progress & Streaks** dashboard across 3 clean tabs:
+  - **Skill Tracks (5):** Organizes all 17 missions into 5 progressive tracks (*micro:bit Foundations → Lights, Sound & Servos → Motors & Kinematics → Smart Sensors & IR → Autonomous Robotics*) with 3-star ratings (`★☆☆` Solution, `★★☆` Challenge with hints, `★★★` Solo Master with 0 hints), Realistic Physics shields, and 1-click **`Start` / `Try 3★`** launchers.
+  - **Streaks & Activity:** Tracks your **Kind Daily Streak** (running any MicroPython program counts as an active day, with **2 automatic rest days per Mon–Sun week** built in!), **Weekly Builder Streak**, **Builder Rank & XP**, and a **12-Week Coding Activity Heatmap**.
+  - **Badges & Backup:** Displays all **10 Milestone Badges** (`First Spark`, `Challenge Accepted`, `Solo Solver`, `Raw Metal Engineer`, `Line Whisperer`, `Maze Runner`, `Real-World Driver`, `Modular Coder`, `Steady Builder`, `Maqueen Master`) plus **Export Progress (`.json`)**, non-destructive **Import & Merge (`.json`)**, and guarded **Reset Progress**.
+- **`Missions`:** Opens the **Guided MicroPython Missions** catalog (`17` missions with completion counter, total `★ X/51` pill & per-mission star badges). Clicking **`Start Challenge`** loads the mission in **Challenge Mode** (default!) with `# TODO:` starter code, 3-tier hints, and live goal checkmarks; **`Run Solution`** runs the full working reference program, and **`QR Link (?m=…)` / `Solution Link`** copies permanent deep-links.
 - **`Learn ▾` Menu (Always Accessible for New & Returning Users):**
   - **Hardware & MicroPython 101 Explorer:** Interactive clickable diagrams of **BBC micro:bit V2 ("The Brain")** and **DFRobot Maqueen Lite 4.2 ("The Body")** + **MicroPython Quick Reference** cheat sheet — click any component for a plain-English explanation and 1-click **"Try in Simulator"** live snippet.
   - **Guided Tour 101 (6 Steps):** Quick 60-second spotlight overview of the main panes.
@@ -47,7 +51,7 @@ The workbench opens in a **spacious 2-pane desktop layout** (Code + Console on t
   - **Goals Checklist (`Goals 0/3` → `3/3 ✓`):** Live checkmarks verified against real simulated motors, LEDs, buzzer, servos, sensors, and 2D Arena physics — *any* valid MicroPython solution (using `maqueen.py` OR raw `i2c.write`/GPIO) passes!
   - **Progressive 3-Tier Hints (`Hints 0/3`):** Unlock hints one step at a time when stuck (*Hint 1: Concept → Hint 2: MicroPython API → Hint 3: Code Structure*).
   - **Safe `Challenge` ↔ `Solution` Toggle:** Peeking at the full working **Solution** shows a gentle confirmation and keeps your own Challenge code saved per mission in your browser — switching back to **`Challenge`** restores your exact typed code untouched! Use **`Reset Starter`** anytime for a fresh `# TODO:` slate.
-  - **Completion Banner:** Turning all goals green shows **`Mission Complete!`** with a 1-click **`Next: M…`** shortcut and saves a green **`✓`** beside that mission in **`Missions`**.
+  - **Completion Banner:** Turning all goals green shows **`Mission Complete!`** with your earned star rating (`★★★ Solo Master!`, `★★☆ Challenge Builder!`, or `★☆☆ Solution Explorer!`), a **`Realistic`** shield badge when passed in Realistic mode, a 1-click **`Next: M…`** shortcut, and live star updates across **`Missions`** and **`Progress`**.
 - **Code Editor (Top):**
   - **File Tabs (`main.py` + `+ New Module`):** `main.py` is the entry file. Click **`+ New Module`** to create your own reusable Python libraries (e.g., `my_drive.py`) and use standard `import my_drive`. Creating `maqueen.py` cleanly overrides the built-in library with an amber **`custom`** badge.
   - **Live Line Highlighting:** Highlights the executing line in blue, the paused/single-step line in amber, and flashes green when you jump from a hardware log!
@@ -234,7 +238,7 @@ Both approaches control the **exact same virtual hardware** and transfer cleanly
 
 ---
 
-## 5. Shareable & Book QR-Code Deep-Link URLs *(v1.1)*
+## 6. Shareable & Book QR-Code Deep-Link URLs *(v1.1)*
 
 You can link directly to any mission, arena, physics mode, Hardware 101 section, or the Interactive Tour using permanent query parameters — ideal for classroom handouts and printed book QR codes:
 

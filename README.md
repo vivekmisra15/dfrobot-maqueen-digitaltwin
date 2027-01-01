@@ -1,8 +1,8 @@
 # DFRobot Maqueen Lite Digital Twin
 
-[![Live Demo](https://img.shields.io/badge/Live%20Simulator-v1.2%20on%20GitHub%20Pages-10b981.svg)](https://vivekmisra15.github.io/dfrobot-maqueen-digitaltwin/)
+[![Live Demo](https://img.shields.io/badge/Live%20Simulator-v1.3%20on%20GitHub%20Pages-10b981.svg)](https://vivekmisra15.github.io/dfrobot-maqueen-digitaltwin/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](./LICENSE)
-[![Tests](https://img.shields.io/badge/Vitest-71%20passing-brightgreen.svg)](#development--testing)
+[![Tests](https://img.shields.io/badge/Vitest-79%20passing-brightgreen.svg)](#development--testing)
 [![Runtime](https://img.shields.io/badge/Runtime-MicroPython%20WASM-0ea5e9.svg)](#architecture)
 [![Hardware](https://img.shields.io/badge/Target-micro%3Abit%20V2%20%2B%20Maqueen%20Lite%204.2-e11d48.svg)](#hardware-modeled)
 
@@ -46,7 +46,8 @@ Write genuine MicroPython in the browser, watch every onboard LED, motor, servo,
 - **Single-Step Debugger (`Step`):** Line-by-line execution with amber active-line highlighting, automatic tab-following across multi-file imports, and clickable `file:line` jump links in the **I2C** and **Events** monitors.
 - **Live Telemetry Strip Charts (`Charts` Tab):** Real-time SVG graphs comparing Left/Right Motor Commanded PWM vs. Actual Wheel Speed alongside HC-SR04 distance and `P13`/`P14` line triggers.
 - **Challenge Mode (Default) + 3-Tier Hints & Live Goal Verification:** Every one of the **17 Guided Missions** opens in **Challenge Mode** with `# TODO:` starter code, progressive 3-tier hints (*Concept → MicroPython API → Structure*), safe **`Challenge` ↔ `Solution`** switching (preserving student drafts per mission!), and live real-time hardware/physics goal checkmarks.
-- **17 Guided MicroPython Missions (`Missions`):** Structured learning briefings with completion checkmarks (`✓`), **QR Link (`?m=…`)** and **Solution Link (`?m=…&mode=solution`)** buttons — all verified by automated 17×2 tests.
+- **17 Guided MicroPython Missions (`Missions`):** Structured learning briefings with 3-star mastery ratings (`★☆☆`–`★★★`), **QR Link (`?m=…`)** and **Solution Link (`?m=…&mode=solution`)** buttons — all verified by automated 17×2 tests.
+- **Local-First Gamification, Kind Streaks & Portable Backup (`Progress`):** 5 Skill Tracks covering all 17 missions (`51 ★` max + Realistic Physics Shield), a **Kind Daily Streak** with **2 automatic rest days/week (Mon–Sun)** + **Weekly Builder Streak**, a 12-week coding activity heatmap, 10 Milestone Badges with live unlock toasts, Builder Rank XP, and non-destructive `.json` Export/Merge Import — zero accounts or servers required.
 - **In-App Compatibility Matrix (`Compat`):** Transparent breakdown of full support, physical approximations, and documented simulation limits.
 
 ---
@@ -138,7 +139,7 @@ flowchart LR
 
 ```bash
 npm run typecheck   # Strict TypeScript check
-npm test            # Run all 54 Vitest unit, hardware, physics, mission & .hex tests
+npm test            # Run all 79 Vitest unit, hardware, physics, mission, progression & .hex tests
 npm run build       # Type-check & create static production bundle in dist/
 npm run preview     # Preview production build locally
 ```
@@ -154,7 +155,7 @@ npm run preview     # Preview production build locally
 | [User Guide](./docs/USER_GUIDE.md) | Screen tour, hands-on quick-start trials, and physical `.hex` flashing instructions |
 | [Simplified Architecture & Plan Guide](./docs/ARCHITECTURE_AND_PLAN_GUIDE.md) | Plain-English overview of how the simulator works and what each phase delivers |
 | [Design Principles](./docs/DESIGN_PRINCIPLES.md) | The 10 core engineering and educational rules guiding the project |
-| [Decision Log (ADRs)](./docs/DECISION_LOG.md) | Chronological record of major architectural & hardware decisions (`ADR-001`–`ADR-017`) |
+| [Decision Log (ADRs)](./docs/DECISION_LOG.md) | Chronological record of major architectural & hardware decisions (`ADR-001`–`ADR-023`) |
 | [Build Progress & Learning Log](./docs/BUILD_PROGRESS_AND_LEARNING_LOG.md) | Milestone scorecard, test counts, bug audits, and technical lessons learned |
 | [Third-Party Notices](./THIRD_PARTY_NOTICES.md) | Open-source licenses and hardware attributions |
 

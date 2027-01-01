@@ -1,12 +1,13 @@
 import {
   BookOpen,
   Check,
-  CheckCircle2,
   Cpu,
   Eye,
   Link2,
   Play,
+  Shield,
   Sparkles,
+  Star,
   Target,
   X,
 } from 'lucide-react';
@@ -16,6 +17,13 @@ import {
   type MissionCategory,
   type StarterProject,
 } from '../../content/starterProjects';
+import {
+  MAX_TOTAL_STARS,
+  countCompletedMissions,
+  countTotalStars,
+  getMissionStars,
+  getStarLabel,
+} from '../../sim/progression/ProgressionEngine';
 import { useSimulatorStore } from '../../store/useSimulatorStore';
 import { buildDeepLinkUrl, type LearningMode } from '../../utils/urlDeepLink';
 
@@ -45,7 +53,10 @@ export function MissionsModal({
     () => GUIDED_MISSIONS.find((m) => m.title === projectName) ?? GUIDED_MISSIONS[0]
   );
   const [copiedMissionId, setCopiedMissionId] = useState<string | null>(null);
-  const completedCount = Object.keys(completedMissions).length;
+  const completedCount = countCompletedMissions(completedMissions);
+  const totalStars = countTotalStars(completedMissions);
+  const selectedCompletion = completedMissions[selected.id];
+  const selectedStars = getMissionStars(selectedCompletion);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -103,8 +114,14 @@ export function MissionsModal({
           <div className="flex items-center gap-2">
             <BookOpen className="h-4.5 w-4.5 text-sky-400" />
             <div>
-              <h2 className="text-sm font-bold text-slate-100">
-                Guided MicroPython Missions ({completedCount}/{GUIDED_MISSIONS.length} Completed)
+              <h2 className="flex flex-wrap items-center gap-2 text-sm font-bold text-slate-100">
+                <span>
+                  Guided MicroPython Missions ({completedCount}/{GUIDED_MISSIONS.length} Completed)
+                </span>
+                <span className="inline-flex items-center gap-1 rounded-full border border-amber-500/35 bg-amber-500/10 px-2 py-0.5 font-mono text-[11px] font-semibold text-amber-300">
+                  <Star className="h-3 w-3 fill-amber-400 text-amber-400" />
+                  {totalStars}/{MAX_TOTAL_STARS}
+                </span>
               </h2>
               <p className="text-[11px] text-slate-400">
                 Opens in Challenge Mode by default (with 3-tier hints &amp; live goal checks) — or load the Full Solution anytime
@@ -154,6 +171,7 @@ export function MissionsModal({
             {filtered.map((m) => {
               const isActive = m.id === selected.id;
               const completion = completedMissions[m.id];
+              const stars = getMissionStars(completion);
               return (
                 <button
                   key={m.id}
@@ -167,11 +185,27 @@ export function MissionsModal({
                 >
                   <div className="flex items-center justify-between gap-2">
                     <span className="text-xs font-semibold">{m.title}</span>
-                    {completion && (
-                      <CheckCircle2
-                        className="h-3.5 w-3.5 shrink-0 text-emerald-400"
-                        aria-label="Completed"
-                      />
+                    {stars > 0 && (
+                      <span
+                        className="inline-flex shrink-0 items-center gap-1"
+                        title={`${stars}/3 stars — ${getStarLabel(stars)}${
+                          completion?.passedRealistic ? ' · Realistic Physics passed' : ''
+                        }`}
+                      >
+                        {completion?.passedRealistic && (
+                          <Shield className="h-3 w-3 text-emerald-400" aria-label="Realistic passed" />
+                        )}
+                        <span className="inline-flex items-center gap-0.5">
+                          {[1, 2, 3].map((n) => (
+                            <Star
+                              key={n}
+                              className={`h-3 w-3 ${
+                                n <= stars ? 'fill-amber-400 text-amber-400' : 'text-slate-600'
+                              }`}
+                            />
+                          ))}
+                        </span>
+                      </span>
                     )}
                   </div>
                   <span className="line-clamp-1 text-[11px] text-slate-400">
@@ -186,7 +220,31 @@ export function MissionsModal({
           <div className="flex min-h-0 flex-col overflow-hidden md:col-span-7">
             <div className="min-h-0 flex-1 space-y-2.5 overflow-y-auto p-4 text-xs">
               <div>
-                <h3 className="text-base font-bold text-slate-100">{selected.title}</h3>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h3 className="text-base font-bold text-slate-100">{selected.title}</h3>
+                  {selectedStars > 0 && (
+                    <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-500/35 bg-amber-500/10 px-2.5 py-0.5 text-[11px] font-semibold text-amber-300">
+                      <span className="inline-flex items-center gap-0.5">
+                        {[1, 2, 3].map((n) => (
+                          <Star
+                            key={n}
+                            className={`h-3 w-3 ${
+                              n <= selectedStars
+                                ? 'fill-amber-400 text-amber-400'
+                                : 'text-slate-600'
+                            }`}
+                          />
+                        ))}
+                      </span>
+                      <span>{getStarLabel(selectedStars)}</span>
+                      {selectedCompletion?.passedRealistic && (
+                        <span className="inline-flex items-center gap-0.5 text-emerald-400">
+                          · <Shield className="h-3 w-3" /> Real
+                        </span>
+                      )}
+                    </span>
+                  )}
+                </div>
                 <p className="mt-1 text-slate-300">{selected.description}</p>
               </div>
 

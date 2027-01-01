@@ -5,7 +5,9 @@ import {
   Eye,
   Lightbulb,
   RotateCcw,
+  Shield,
   Sparkles,
+  Star,
   Target,
   Trophy,
   X,
@@ -13,6 +15,7 @@ import {
 import { useEffect, useState } from 'react';
 import { getMissionChallenge } from '../../content/missionChallenges';
 import { GUIDED_MISSIONS } from '../../content/starterProjects';
+import { getStarLabel } from '../../sim/progression/ProgressionEngine';
 import { useSimulatorStore } from '../../store/useSimulatorStore';
 import { Tooltip } from '../common/Tooltip';
 
@@ -65,6 +68,8 @@ export function MissionCompanionBar({ onNextMission }: MissionCompanionBarProps)
   const allPassed = missionVerification?.allPassed ?? false;
   const isDrivingMission =
     mission.category === 'motors' || mission.category === 'autonomous';
+  const earnedStarsThisRun: 1 | 2 | 3 =
+    learningMode !== 'challenge' ? 1 : hintsRevealedCount === 0 ? 3 : 2;
 
   const handleRequestSolution = () => {
     if (learningMode === 'solution') return;
@@ -215,13 +220,25 @@ export function MissionCompanionBar({ onNextMission }: MissionCompanionBarProps)
       {/* Celebratory Mission Complete Banner */}
       {allPassed && (
         <div className="flex flex-wrap items-center justify-between gap-2 border-t border-emerald-500/35 bg-emerald-500/12 px-3 py-2 text-[11px]">
-          <div className="flex items-center gap-2 text-emerald-300">
+          <div className="flex flex-wrap items-center gap-2 text-emerald-300">
             <Trophy className="h-4 w-4 shrink-0 text-emerald-400" />
+            <span className="inline-flex items-center gap-0.5" aria-label={`${earnedStarsThisRun} of 3 stars`}>
+              {[1, 2, 3].map((n) => (
+                <Star
+                  key={n}
+                  className={`h-3.5 w-3.5 ${
+                    n <= earnedStarsThisRun ? 'fill-amber-400 text-amber-400' : 'text-slate-600'
+                  }`}
+                />
+              ))}
+            </span>
             <span>
-              <strong>Mission {mission.number} Complete!</strong>{' '}
+              <strong>
+                Mission {mission.number} Complete — {getStarLabel(earnedStarsThisRun)}!
+              </strong>{' '}
               <span className="text-slate-300">
                 ({learningMode === 'challenge'
-                  ? `Challenge Mode · ${hintsRevealedCount} hint${hintsRevealedCount === 1 ? '' : 's'}`
+                  ? `Challenge · ${hintsRevealedCount} hint${hintsRevealedCount === 1 ? '' : 's'}`
                   : 'Solution Mode'}
                 {isDrivingMission && physicsMode === 'ideal'
                   ? ' — try Realistic Mode next!'
@@ -229,6 +246,12 @@ export function MissionCompanionBar({ onNextMission }: MissionCompanionBarProps)
                 )
               </span>
             </span>
+            {physicsMode === 'realistic' && (
+              <span className="inline-flex items-center gap-0.5 rounded border border-emerald-500/40 bg-emerald-500/15 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-300">
+                <Shield className="h-2.5 w-2.5" />
+                Realistic
+              </span>
+            )}
           </div>
           {nextMission && (
             <button
